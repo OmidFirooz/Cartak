@@ -1,0 +1,9 @@
+{% extends 'shop/base.html' %}{% load fa %}
+{% block robots %}noindex{% endblock %}
+{% block body %}
+<div class="notice">⚠ صفحهٔ آزمایشی (HESAB_MODE=mock). این‌جا هیچ پولی جابه‌جا نمی‌شود.</div>
+<div class="card" style="text-align:center"><h3 style="margin-top:0">حساب‌پی (شبیه‌ساز)</h3>
+<p>{{ order.package.name }} · <b>{{ order.price_afn|money }} افغانی</b></p>
+<form method="post">{% csrf_token %}<button class="btn" name="act" value="pay" type="submit">پرداخت موفق</button>
+<button class="btn ghost" style="margin-top:10px" name="act" value="fail" type="submit">پرداخت ناموفق</button></form></div>
+{% endblock %}

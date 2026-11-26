@@ -1,0 +1,26 @@
+{% extends 'shop/base.html' %}{% load fa %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}پنل مدیریت{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='home' %}
+{% if mock %}<div class="notice">حالت آزمایشی (mock) فعال است؛ پرداخت واقعی انجام نمی‌شود. برای فروش واقعی HESAB_MODE را live بگذارید.</div>{% endif %}
+{% if attention %}<a href="{% url 'manage_orders' %}?s=attention" class="err" style="display:block">⚠ {{ attention|fa }} سفارش نیاز به بررسی شما دارد (پول دریافت شده ولی کارت تحویل نشده یا مبلغ نمی‌خواند).</a>{% endif %}
+<div class="stats c4">
+  <div class="stat hi"><small>سود امروز</small><b>{{ today.profit|money }}</b><i>افغانی</i></div>
+  <div class="stat"><small>فروش امروز</small><b>{{ today.n|fa }}</b><i>کارت · {{ today.rev|money }} افغانی</i></div>
+  <div class="stat"><small>سود ۷ روز</small><b>{{ week.profit|money }}</b><i>{{ week.n|fa }} کارت</i></div>
+  <div class="stat"><small>سود ۳۰ روز</small><b>{{ month.profit|money }}</b><i>{{ month.n|fa }} کارت</i></div>
+</div>
+<div class="card" style="margin-top:14px"><div class="kv"><span>بدهی به شرکت (کل خرید − پرداخت‌شده)</span><b>{{ owed|money }} افغانی</b></div>
+<div class="kv"><span>خرید کل از شرکت · پرداخت‌شده</span><b>{{ owed_total|money }} · {{ paid_to|money }}</b></div>
+<div class="kv"><span>سفارش در انتظار پرداخت</span><b>{{ pending|fa }}</b></div></div>
+<h3>موجودی کارت‌ها</h3>
+<div class="card">{% for x in stock %}
+  <div style="padding:8px 0;{% if not forloop.last %}border-bottom:1px solid var(--line){% endif %}">
+    <div class="kv" style="border:0;padding:0"><b>{{ x.p.name }}</b><span>{{ x.left|fa }} موجود{% if x.left == 0 %} · <b style="color:var(--bad)">تمام شد</b>{% elif x.low %} · <b style="color:var(--gold)">کم است</b>{% endif %}</span></div>
+    <div class="bar {% if x.left == 0 %}zero{% elif x.low %}low{% endif %}"><i style="width:{% widthratio x.left 50 100 %}%"></i></div></div>
+{% empty %}<p class="small">هنوز بسته‌ای تعریف نشده. از «تنظیمات» بسته اضافه کنید.</p>{% endfor %}</div>
+<h3>آخرین فروش‌ها</h3>
+<div class="card tr"><table><tr><th>سفارش</th><th>بسته</th><th>موبایل</th><th>زمان</th></tr>
+{% for o in recent %}<tr><td><a href="{% url 'manage_order' o.pk %}">{{ o.number|fa }}</a></td><td>{{ o.package.name }}</td><td class="mono">{{ o.phone }}</td><td>{{ o.paid_at|jdate }} {{ o.paid_at|jtime }}</td></tr>
+{% empty %}<tr><td colspan="4" class="small">هنوز فروشی ثبت نشده.</td></tr>{% endfor %}</table></div>
+{% endblock %}

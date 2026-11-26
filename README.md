@@ -1,0 +1,52 @@
+# CartYar (کارت‌یار) — automatic internet-card shop
+
+Buyers open your website, pick a package, pay with **HesabPay**, and the card (username + password) appears on screen right after the payment is confirmed. You only add cards and watch the dashboard.
+
+Stack: Django 5 (Python), SQLite, gunicorn, Caddy (automatic HTTPS). Persian RTL, mobile-first.
+
+## How it works
+1. Buyer picks a package + enters a phone number → the app **reserves one card** (15 min) and creates a HesabPay payment session.
+2. Buyer pays on HesabPay's hosted page.
+3. HesabPay calls `https://YOUR-DOMAIN/webhooks/hesabpay/`. The app checks the call with HesabPay's own verify endpoint, checks the amount, then marks the order paid and **hands over the reserved card**. The buyer's receipt page updates by itself.
+4. Unpaid orders expire after 15 minutes and the card goes back to stock.
+
+Safety built in: a card can never be given to two buyers; a repeated webhook never gives a second card; a wrong amount or forged webhook never gives a card; card passwords are encrypted in the database; an order link is a long random secret; limits stop one person from reserving all your stock.
+
+## Try it on your computer (no money involved)
+```
+cd site
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+export DEBUG=1 HESAB_MODE=mock                          # Windows: set DEBUG=1 & set HESAB_MODE=mock
+python manage.py migrate
+python manage.py seed_packages --demo                   # 5 packages + a few fake cards
+python manage.py createsuperuser                        # your owner login
+python manage.py runserver
+```
+Shop: http://localhost:8000 — Owner panel: http://localhost:8000/manage/ — Django admin: http://localhost:8000/admin-panel/
+In mock mode the "HesabPay" page is a fake with a "successful payment" button.
+
+## Go live (VPS + domain)
+You need: a small VPS (1 vCPU / 1 GB is enough), a domain name pointing to it (A record), Docker.
+1. Copy this `site` folder to the server. `cp .env.example .env` and fill it (SECRET_KEY, ALLOWED_HOSTS, SITE_URL, ADMIN_PATH, HESAB_API_KEY). Put your domain in `Caddyfile`.
+2. HesabPay dashboard: create an **API key**, add your **domain** and complete HesabPay's DNS verification (production requires a verified domain), and register the **webhook URL** `https://YOUR-DOMAIN/webhooks/hesabpay/`.
+3. Start with `HESAB_MODE=sandbox` and test a payment end to end, then change to `live`.
+4. `docker compose up -d --build` then `docker compose exec app python manage.py createsuperuser`.
+5. Open `https://YOUR-DOMAIN/manage/`, log in, and in the Django admin (`/<ADMIN_PATH>/`) set: your WhatsApp number, the notice text, packages (price, your cost), low-stock limit, and the gateway fee % once you know it.
+
+## Daily use
+- **Add cards:** Owner panel → "+ ورود کارت": choose the package, paste lines like `12345 67890` (one card per line), preview, import. Duplicates and bad lines are rejected.
+- **Dashboard:** today / 7 / 30 day profit, stock with low-stock warnings, what you owe the ISP, recent sales.
+- **Problem orders** (red banner): money arrived but no card was available, or the amount did not match. Open the order → add cards, then "confirm manually", or replace/close it.
+- **Bad card:** order page → "replace card": the old card is marked bad and the buyer sees the new one on the same link.
+- **Paid at HesabPay but order still pending** (webhook lost): open the order → paste the HesabPay transaction number → confirm manually.
+- **Paying the ISP:** "حساب با شرکت" → record each payment; the owed amount updates.
+
+## Backups (important)
+Back up the Docker volume `data` (the SQLite file) **and** your `.env` (especially `SECRET_KEY` / `FIELD_KEY`). Without the key, stored card passwords cannot be read. Copy `db.sqlite3` somewhere safe daily.
+
+## Not verified yet (I could not test these against the real service)
+- Real HesabPay calls: written from HesabPay's public documentation and tested against a local stand-in server, not against HesabPay itself. Test in `sandbox` first.
+- HesabPay fees, minimum amounts and exact webhook retry behaviour in your account.
+- The Docker/Caddy files were not run here.
+- The app has no SMS/WhatsApp sending; the buyer sees the card on the page (and the order link stays valid).

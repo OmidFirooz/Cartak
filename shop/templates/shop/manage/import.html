@@ -1,0 +1,20 @@
+{% extends 'shop/base.html' %}{% load fa %}
+{% block robots %}noindex,nofollow{% endblock %}{% block sub %}ورود کارت{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='import' %}
+<form method="post" class="card">{% csrf_token %}
+  <label class="field"><span>بسته</span><select class="input" name="package" required><option value="">— انتخاب کنید —</option>{% for p in packages %}<option value="{{ p.id }}" {% if pkg == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
+  <label class="field"><span>کارت‌ها — هر خط: نام‌کاربری و رمز (با فاصله، کاما یا تب)</span><textarea class="input" name="text" placeholder="12345 67890&#10;23456 11111" required>{{ text }}</textarea></label>
+  <label class="field"><span>نام دسته (اختیاری)</span><input class="input rtl" name="label" value="{{ label }}" placeholder="مثلاً دستهٔ عقرب"></label>
+  <button class="btn ghost" type="submit" name="act" value="preview">پیش‌نمایش</button>
+  {% if pv %}
+  <div class="card" style="margin:14px 0 0">
+    <div class="kv"><span>قابل ورود</span><b style="color:var(--ok)">{{ pv.fresh|length|fa }}</b></div>
+    <div class="kv"><span>تکراری (قبلاً هست)</span><b>{{ pv.dup_db|length|fa }}</b></div>
+    <div class="kv"><span>تکراری در همین متن</span><b>{{ pv.dup_paste|length|fa }}</b></div>
+    <div class="kv"><span>خط نامعتبر</span><b {% if pv.invalid %}style="color:var(--bad)"{% endif %}>{{ pv.invalid|length|fa }}</b></div>
+    {% if pv.invalid %}<p class="small mono">{% for l in pv.invalid|slice:':5' %}{{ l }}<br>{% endfor %}</p>{% endif %}
+    {% if pv.fresh %}<button class="btn" type="submit" name="act" value="import" style="margin-top:10px">ورود {{ pv.fresh|length|fa }} کارت</button>{% endif %}
+  </div>{% endif %}
+</form>
+{% endblock %}

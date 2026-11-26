@@ -1,0 +1,11 @@
+{% extends 'shop/base.html' %}{% load fa %}
+{% block robots %}noindex,nofollow{% endblock %}{% block sub %}حساب با شرکت{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='pay' %}
+<div class="stats"><div class="stat hi"><small>بدهی فعلی به شرکت</small><b>{{ owed|money }}</b><i>افغانی</i></div><div class="stat"><small>پرداخت‌شده تا حالا</small><b>{{ paid_to|money }}</b></div></div>
+<form method="post" class="card">{% csrf_token %}<h3 style="margin-top:0">ثبت پرداخت به شرکت</h3>
+<label class="field"><span>مبلغ (افغانی)</span><input class="input" name="amount" inputmode="numeric" required></label>
+<label class="field"><span>روش</span><select class="input" name="method"><option>نقدی</option><option>حساب‌پی</option><option>ام‌پیسا</option><option>بانک</option></select></label>
+<label class="field"><span>یادداشت</span><input class="input rtl" name="note"></label><button class="btn" type="submit">ثبت</button></form>
+<div class="card">{% for p in rows %}<div class="kv"><span>{{ p.date|jdate }} · {{ p.method }}{% if p.note %} · {{ p.note }}{% endif %}</span><b>{{ p.amount_afn|money }}</b></div>{% empty %}<p class="small">هنوز پرداختی ثبت نشده.</p>{% endfor %}</div>
+{% endblock %}

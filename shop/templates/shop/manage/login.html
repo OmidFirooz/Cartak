@@ -1,0 +1,11 @@
+{% extends 'shop/base.html' %}
+{% block robots %}noindex,nofollow{% endblock %}{% block sub %}ورود مدیر{% endblock %}
+{% block body %}
+<form method="post" class="card">{% csrf_token %}
+  {% if form.errors %}<div class="err">نام کاربری یا رمز درست نیست.</div>{% endif %}
+  <label class="field"><span>نام کاربری</span><input class="input" name="username" autocomplete="username" autofocus required></label>
+  <label class="field"><span>رمز</span><input class="input" type="password" name="password" autocomplete="current-password" required></label>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn" type="submit">ورود</button>
+</form>
+{% endblock %}

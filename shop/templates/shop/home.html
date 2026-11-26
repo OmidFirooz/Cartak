@@ -1,0 +1,28 @@
+{% extends 'shop/base.html' %}{% load fa %}
+{% block body %}
+<section class="hero">
+  <h2>کارت انترنت، همین حالا</h2>
+  <p>بسته را انتخاب کنید، با حساب‌پی پرداخت کنید؛ نام کاربری و رمز کارت فوراً روی همین صفحه می‌آید.</p>
+  <div class="steps"><span>۱<br>انتخاب بسته</span><span>۲<br>پرداخت حساب‌پی</span><span>۳<br>دریافت کارت</span></div>
+</section>
+{% if cfg.notice %}<div class="notice">{{ cfg.notice }}</div>{% endif %}
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<form method="post" action="{% url 'order_create' %}" autocomplete="off">{% csrf_token %}
+  <h3>بسته را انتخاب کنید</h3>
+  <div class="pk">
+  {% for x in packages %}
+    <label><input type="radio" name="package" value="{{ x.p.id }}" {% if x.left == 0 %}disabled{% endif %} {% if form.package == x.p.id|stringformat:'s' %}checked{% endif %} required>
+      <span class="b"><strong>{{ x.p.data_gb|gb }} <small style="font-size:14px">گیگ</small></strong>
+        <span class="pr">{{ x.p.price_afn|money }} افغانی</span>
+        {% if x.left == 0 %}<em>تمام شد</em>{% elif x.left <= 5 %}<span class="low">فقط {{ x.left|fa }} عدد مانده</span>{% else %}<em>موجود</em>{% endif %}
+      </span></label>
+  {% empty %}<p class="small">فعلاً بسته‌ای برای فروش نیست.</p>{% endfor %}
+  </div>
+  <label class="field"><span>شمارهٔ موبایل شما (برای پیگیری)</span>
+    <input class="input" name="phone" type="tel" inputmode="numeric" placeholder="0791234567" value="{{ form.phone }}" required maxlength="16"></label>
+  <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <button class="btn" type="submit">پرداخت با حساب‌پی</button>
+  <p class="small" style="text-align:center;margin-top:10px">پرداخت روی صفحهٔ امن حساب‌پی انجام می‌شود؛ ما اطلاعات حساب شما را نمی‌بینیم.</p>
+</form>
+<div class="foot">{{ cfg.support_text }}{% if cfg.whatsapp %}<br><a href="https://wa.me/93{{ cfg.whatsapp|slice:'1:' }}" rel="noopener">واتساپ پشتیبانی: <span class="mono">{{ cfg.whatsapp }}</span></a>{% endif %}</div>
+{% endblock %}
