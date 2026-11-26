@@ -27,8 +27,10 @@ SECRET_KEY = env('SECRET_KEY', 'dev-only-insecure-key-change-me' if DEBUG else N
 if not SECRET_KEY:
     raise RuntimeError('SECRET_KEY در فایل .env تنظیم نشده است.')
 
-ALLOWED_HOSTS = [h.strip() for h in env('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
-SITE_URL = env('SITE_URL', 'http://localhost:8000').rstrip('/')
+_RENDER_HOST = env('RENDER_EXTERNAL_HOSTNAME', '').strip()
+_DEFAULT_HOSTS = ','.join(([_RENDER_HOST] if _RENDER_HOST else []) + ['localhost', '127.0.0.1'])
+ALLOWED_HOSTS = [h.strip() for h in env('ALLOWED_HOSTS', _DEFAULT_HOSTS).split(',') if h.strip()]
+SITE_URL = env('SITE_URL', ('https://' + _RENDER_HOST) if _RENDER_HOST else 'http://localhost:8000').rstrip('/')
 CSRF_TRUSTED_ORIGINS = [SITE_URL] if SITE_URL.startswith('https://') else []
 
 # کلید رمزگذاری رمز کارت‌ها (Fernet، ۳۲ بایت base64). اگر داده نشود از SECRET_KEY ساخته می‌شود.

@@ -34,6 +34,17 @@ You need: a small VPS (1 vCPU / 1 GB is enough), a domain name pointing to it (A
 4. `docker compose up -d --build` then `docker compose exec app python manage.py createsuperuser`.
 5. Open `https://YOUR-DOMAIN/manage/`, log in, and in the Django admin (`/<ADMIN_PATH>/`) set: your WhatsApp number, the notice text, packages (price, your cost), low-stock limit, and the gateway fee % once you know it.
 
+## Render temporary payment test (not for live sales)
+
+The free Render web service is suitable only for a short integration test. It sleeps after inactivity and has an ephemeral filesystem: the SQLite database, orders, and card stock are lost when it spins down, restarts, or redeploys. Do not load customer inventory or rely on it for real sales.
+
+1. Create a Render Web Service from this repository and use its Dockerfile. Render supplies HTTPS and an onrender.com hostname; Caddy and docker-compose.yml are not used for this single-service test.
+2. In the service Environment settings, set DEBUG=0, HESAB_MODE=live, HESAB_API_KEY, SECRET_KEY, FIELD_KEY, a hard-to-guess ADMIN_PATH, BOOTSTRAP_ADMIN_USERNAME, and BOOTSTRAP_ADMIN_PASSWORD. Optionally set BOOTSTRAP_ADMIN_EMAIL. Enter secrets in Render only; never commit them. The image binds Gunicorn to Render's PORT. SITE_URL and ALLOWED_HOSTS default to the Render hostname when Render provides RENDER_EXTERNAL_HOSTNAME; override them only if needed. Leave DB_PATH unset for this temporary test.
+3. Open the Render URL once to wake the service, sign in to the owner panel, and use the Django admin at /<ADMIN_PATH>/. Default packages are seeded automatically, but no cards are. Import one disposable test card and set the test package price to 10 AFN.
+4. In HesabPay's Production Developer portal, register https://YOUR-SERVICE.onrender.com/webhooks/hesabpay/ for payment_success (and optionally payment_failure). Use the exact HTTPS URL. If HesabPay requires DNS ownership for the shared Render hostname, use a domain you control or ask HesabPay about an exemption.
+5. Place one test order yourself only after confirming that 10 AFN is allowed and understanding the real charge and any gateway fees.
+
+Render Free storage is temporary and its free Postgres database expires after 30 days. For ongoing sales, use paid persistent storage or a durable database and a plan that does not discard this app's data.
 ## Daily use
 - **Add cards:** Owner panel → "+ ورود کارت": choose the package, paste lines like `12345 67890` (one card per line), preview, import. Duplicates and bad lines are rejected.
 - **Dashboard:** today / 7 / 30 day profit, stock with low-stock warnings, what you owe the ISP, recent sales.

@@ -1,5 +1,10 @@
 .env
+.env.*
+!.env.example
 db.sqlite3*
 cache/
 staticfiles/
 __pycache__/
+*.py[cod]
+.venv/
+venv/
