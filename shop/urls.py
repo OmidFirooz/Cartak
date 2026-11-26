@@ -5,6 +5,7 @@ from . import views
 
 urlpatterns = [
     path('', views.home, name='home'),
+    path('language/', views.set_language, name='set_language'),
     path('order/', views.order_create, name='order_create'),
     path('o/<str:code>/', views.order_detail, name='order'),
     path('o/<str:code>/status.json', views.order_status, name='order_status'),
@@ -20,4 +21,5 @@ urlpatterns = [
     path('manage/stock/', views.stock, name='manage_stock'),
     path('manage/import/', views.import_cards, name='manage_import'),
     path('manage/payments/', views.provider_payments, name='manage_payments'),
+    path('manage/settings/', views.manage_settings, name='manage_settings'),
 ]

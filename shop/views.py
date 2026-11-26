@@ -10,6 +10,7 @@ from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.db.models import Count, Sum
 from django.http import Http404, HttpResponse, JsonResponse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -113,6 +114,18 @@ def health(request):
     return HttpResponse('ok')
 
 
+def set_language(request):
+    if request.method == 'POST':
+        language = request.POST.get('language', '')
+        if language in ('fa', 'ps', 'en'):
+            request.session['ui_lang'] = language
+        target = request.POST.get('next', '/')
+        if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+            target = '/'
+        return redirect(target)
+    return redirect('home')
+
+
 # ═════════════ پنل مدیریت ═════════════
 class ManageLogin(LoginView):
     template_name = 'shop/manage/login.html'
@@ -120,7 +133,7 @@ class ManageLogin(LoginView):
 
     def dispatch(self, request, *a, **k):
         if cache.get('loginfail:' + (client_ip(request) or '?'), 0) >= 6:
-            return HttpResponse('تلاش‌های ناموفق زیاد بود. ۱۵ دقیقه بعد دوباره امتحان کنید.', status=429)
+            return HttpResponse('Too many failed sign-in attempts. Try again in 15 minutes.', status=429)
         return super().dispatch(request, *a, **k)
 
     def form_invalid(self, form):
@@ -130,7 +143,7 @@ class ManageLogin(LoginView):
 
     def form_valid(self, form):
         if not form.get_user().is_staff:
-            form.add_error(None, 'این حساب اجازهٔ ورود به پنل را ندارد.')
+            form.add_error(None, 'This account is not allowed to access the owner panel.')
             return self.form_invalid(form)
         cache.delete('loginfail:' + (client_ip(self.request) or '?'))
         return super().form_valid(form)
@@ -183,17 +196,17 @@ def order_manage(request, pk):
             if act == 'confirm':
                 tx = request.POST.get('tx', '').strip()
                 if len(tx) < 4:
-                    raise ShopError('شمارهٔ تراکنش حساب‌پی را وارد کنید (از داشبورد حساب‌پی).')
+                    raise ShopError('Enter the transaction ID shown in HesabPay.')
                 if not services.complete_order(order, tx, manual=True):
-                    raise ShopError('این سفارش قبلاً بسته شده است.')
-                messages.success(request, 'سفارش تأیید و کارت تحویل داده شد.')
+                    raise ShopError('This order has already been closed.')
+                messages.success(request, 'Payment confirmed and card delivered.')
             elif act == 'replace':
                 services.replace_card(order)
-                messages.success(request, 'کارت جایگزین داده شد. خریدار در همان لینک کارت تازه را می‌بیند.')
+                messages.success(request, 'Replacement card delivered on the same order link.')
             elif act == 'release' and order.status in (Order.PENDING, Order.ATTENTION):
                 services.release_cards(order)
                 Order.objects.filter(pk=order.pk).update(status=Order.EXPIRED)
-                messages.success(request, 'سفارش بسته و کارت آزاد شد.')
+                messages.success(request, 'Order closed and card released.')
         except ShopError as e:
             messages.error(request, str(e))
         return redirect('manage_order', pk=pk)
@@ -222,17 +235,76 @@ def import_cards(request):
             package = packages.get(pk=pkg_id)
         except (Package.DoesNotExist, ValueError):
             package = None
-            messages.error(request, 'بسته را انتخاب کنید.')
+            messages.error(request, 'Select a package.')
         if package:
             if request.POST.get('act') == 'import':
                 try:
-                    n, pv = services.import_cards(package, text, label or 'ورود %s' % timezone.localdate())
-                    messages.success(request, '%d کارت به «%s» اضافه شد.' % (n, package.name))
+                    n, pv = services.import_cards(package, text, label or 'Import %s' % timezone.localdate())
+                    messages.success(request, '%d cards added to %s.' % (n, package.name_en or package.name))
                     return redirect('manage_stock')
                 except ShopError as e:
                     messages.error(request, str(e))
             ctx['pv'] = services.preview_import(text)
     return render(request, 'shop/manage/import.html', ctx)
+
+
+@staff_required
+def manage_settings(request):
+    packages = Package.objects.all()
+    selected = None
+    package_id = request.GET.get('edit') or request.POST.get('package_id')
+    if package_id:
+        try:
+            selected = packages.filter(pk=int(package_id)).first()
+        except (TypeError, ValueError):
+            selected = None
+    if request.method == 'POST':
+        from decimal import Decimal, InvalidOperation
+        action = request.POST.get('action')
+        if action == 'site':
+            cfg = SiteConfig.get()
+            for field, limit in (('shop_name', 60), ('shop_name_en', 60), ('shop_name_ps', 60),
+                                 ('support_text', 200), ('support_text_en', 200), ('support_text_ps', 200),
+                                 ('notice', 200), ('notice_en', 200), ('notice_ps', 200)):
+                setattr(cfg, field, request.POST.get(field, '').strip()[:limit])
+            cfg.whatsapp = request.POST.get('whatsapp', '').strip()[:20]
+            cfg.save()
+            messages.success(request, 'Public site text saved.')
+            return redirect('manage_settings')
+        if action == 'package':
+            try:
+                name = request.POST.get('name', '').strip()
+                name_en = request.POST.get('name_en', '').strip()
+                name_ps = request.POST.get('name_ps', '').strip()
+                data_gb = Decimal(request.POST.get('data_gb', ''))
+                price = int(request.POST.get('price_afn', ''))
+                cost = int(request.POST.get('cost_afn', ''))
+                sort_order = int(request.POST.get('sort_order', '0') or 0)
+                if (not name or len(name) > 60 or len(name_en) > 60 or len(name_ps) > 60
+                        or data_gb <= 0 or data_gb > Decimal('99999.9')
+                        or price <= 0 or price > 2147483647 or cost < 0 or cost > 2147483647
+                        or sort_order < 0 or sort_order > 32767):
+                    raise ValueError
+                package = selected or Package()
+                package.name, package.name_en, package.name_ps = name, name_en, name_ps
+                package.data_gb, package.price_afn, package.cost_afn = data_gb, price, cost
+                package.sort_order = sort_order
+                package.is_active = request.POST.get('is_active') == 'on'
+                package.save()
+                messages.success(request, 'Package saved. Its price applies to new orders; existing orders keep their original price.')
+                return redirect('manage_settings')
+            except (ValueError, InvalidOperation):
+                messages.error(request, 'Enter a name, positive data size and sale price, and a non-negative cost and order.')
+        elif action == 'delete' and selected:
+            if selected.cards.exists() or selected.orders.exists():
+                selected.is_active = False
+                selected.save(update_fields=['is_active'])
+                messages.info(request, 'This package has card or order history, so it was deactivated instead of deleted.')
+            else:
+                selected.delete()
+                messages.success(request, 'Package deleted.')
+            return redirect('manage_settings')
+    return render(request, 'shop/manage/settings.html', {'packages': packages, 'selected': selected})
 
 
 @staff_required
@@ -243,10 +315,10 @@ def provider_payments(request):
             if amount < 1:
                 raise ValueError
         except ValueError:
-            messages.error(request, 'مبلغ درست نیست.')
+            messages.error(request, 'Enter a valid amount.')
         else:
-            ProviderPayment.objects.create(amount_afn=amount, method=request.POST.get('method', 'نقدی')[:30], note=request.POST.get('note', '')[:200])
-            messages.success(request, 'پرداخت ثبت شد.')
+            ProviderPayment.objects.create(amount_afn=amount, method=request.POST.get('method', 'Cash')[:30], note=request.POST.get('note', '')[:200])
+            messages.success(request, 'Payment recorded.')
         return redirect('manage_payments')
     owed_total = Order.objects.filter(status=Order.PAID).aggregate(s=Sum('cost_afn'))['s'] or 0
     paid_to = ProviderPayment.objects.aggregate(s=Sum('amount_afn'))['s'] or 0

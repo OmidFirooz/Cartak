@@ -19,9 +19,15 @@ def fernet():
 class SiteConfig(models.Model):
     """تنظیمات سایت (فقط یک ردیف)."""
     shop_name = models.CharField('نام فروشگاه', max_length=60, default='کارت‌یار')
+    shop_name_en = models.CharField(max_length=60, blank=True)
+    shop_name_ps = models.CharField(max_length=60, blank=True)
     whatsapp = models.CharField('شمارهٔ واتساپ پشتیبانی', max_length=20, blank=True, help_text='مثلاً 0791234567')
     support_text = models.CharField('پیام پشتیبانی', max_length=200, blank=True, default='برای هر مشکل با ما تماس بگیرید.')
+    support_text_en = models.CharField(max_length=200, blank=True)
+    support_text_ps = models.CharField(max_length=200, blank=True)
     notice = models.CharField('اطلاعیه روی صفحهٔ اول', max_length=200, blank=True)
+    notice_en = models.CharField(max_length=200, blank=True)
+    notice_ps = models.CharField(max_length=200, blank=True)
     low_stock = models.PositiveIntegerField('هشدار کمبود موجودی (عدد)', default=10)
     gateway_fee_percent = models.DecimalField('کارمزد درگاه (٪)', max_digits=5, decimal_places=2, default=0,
                                               help_text='برای محاسبهٔ سود خالص. از حساب‌پی بپرسید.')
@@ -45,6 +51,8 @@ class SiteConfig(models.Model):
 
 class Package(models.Model):
     name = models.CharField('نام', max_length=60)
+    name_en = models.CharField(max_length=60, blank=True)
+    name_ps = models.CharField(max_length=60, blank=True)
     data_gb = models.DecimalField('حجم (گیگابایت)', max_digits=6, decimal_places=1)
     price_afn = models.PositiveIntegerField('قیمت فروش (افغانی)')
     cost_afn = models.PositiveIntegerField('قیمت خرید از شرکت (افغانی)')
@@ -57,6 +65,13 @@ class Package(models.Model):
         verbose_name_plural = 'بسته‌ها'
 
     def __str__(self):
+        return self.name
+
+    def localized_name(self, language):
+        if language == 'en' and self.name_en:
+            return self.name_en
+        if language == 'ps' and self.name_ps:
+            return self.name_ps
         return self.name
 
     @property

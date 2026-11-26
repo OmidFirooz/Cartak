@@ -234,7 +234,7 @@ def preview_import(text):
 def import_cards(package, text, label):
     pv = preview_import(text)
     if not pv['fresh']:
-        raise ShopError('کارت تازه‌ای برای ورود نیست.')
+        raise ShopError('No new cards to import.')
     with transaction.atomic():
         batch = Batch.objects.create(label=label or 'دسته')
         for u, p in pv['fresh']:

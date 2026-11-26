@@ -89,7 +89,7 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = '/manage/login/'
 LOGIN_REDIRECT_URL = '/manage/'
 
-LANGUAGE_CODE = 'fa'
+LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Asia/Kabul'
 USE_I18N = True
 USE_TZ = True

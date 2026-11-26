@@ -2,9 +2,12 @@ from django.core.management.base import BaseCommand
 
 from shop.models import Card, Package, SiteConfig
 
-DEFAULTS = [  # نام، گیگ، قیمت فروش، قیمت خرید از شرکت
-    ('۱ گیگابایت', 1, 40, 35), ('۲ گیگابایت', 2, 70, 60), ('۳ گیگابایت', 3, 100, 80),
-    ('۵ گیگابایت', 5, 150, 120), ('۱۰ گیگابایت', 10, 240, 200),
+DEFAULTS = [  # Dari name, English name, Pashto name, GB, sale price, purchase cost
+    ('۱ گیگابایت', '1 GB', '۱ ګیګابایټ', 1, 40, 35),
+    ('۲ گیگابایت', '2 GB', '۲ ګیګابایټ', 2, 70, 60),
+    ('۳ گیگابایت', '3 GB', '۳ ګیګابایټ', 3, 100, 80),
+    ('۵ گیگابایت', '5 GB', '۵ ګیګابایټ', 5, 150, 120),
+    ('۱۰ گیگابایت', '10 GB', '۱۰ ګیګابایټ', 10, 240, 200),
 ]
 
 
@@ -15,9 +18,28 @@ class Command(BaseCommand):
         p.add_argument('--demo', action='store_true')
 
     def handle(self, *a, **o):
-        SiteConfig.get()
-        for i, (n, g, price, cost) in enumerate(DEFAULTS):
-            p, made = Package.objects.get_or_create(data_gb=g, defaults=dict(name=n, price_afn=price, cost_afn=cost, sort_order=i))
+        config = SiteConfig.get()
+        config_changed = False
+        if not config.shop_name_en:
+            config.shop_name_en = 'CartYar'; config_changed = True
+        if not config.shop_name_ps:
+            config.shop_name_ps = 'کارټ‌یار'; config_changed = True
+        if not config.support_text_en:
+            config.support_text_en = 'Contact us if you need help.'; config_changed = True
+        if not config.support_text_ps:
+            config.support_text_ps = 'که مرستې ته اړتیا لرئ، له موږ سره اړیکه ونیسئ.'; config_changed = True
+        if config_changed:
+            config.save()
+        for i, (n, name_en, name_ps, g, price, cost) in enumerate(DEFAULTS):
+            p, made = Package.objects.get_or_create(data_gb=g, defaults=dict(
+                name=n, name_en=name_en, name_ps=name_ps, price_afn=price, cost_afn=cost, sort_order=i))
+            missing = []
+            if not p.name_en:
+                p.name_en = name_en; missing.append('name_en')
+            if not p.name_ps:
+                p.name_ps = name_ps; missing.append('name_ps')
+            if missing:
+                p.save(update_fields=missing)
             if o['demo']:
                 u = 50000 + g * 100
                 for k in range(8):

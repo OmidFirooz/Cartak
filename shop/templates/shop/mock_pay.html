@@ -1,9 +1,9 @@
-{% extends 'shop/base.html' %}{% load fa %}
+{% extends 'shop/base.html' %}{% load fa ui %}
 {% block robots %}noindex{% endblock %}
 {% block body %}
-<div class="notice">⚠ صفحهٔ آزمایشی (HESAB_MODE=mock). این‌جا هیچ پولی جابه‌جا نمی‌شود.</div>
-<div class="card" style="text-align:center"><h3 style="margin-top:0">حساب‌پی (شبیه‌ساز)</h3>
-<p>{{ order.package.name }} · <b>{{ order.price_afn|money }} افغانی</b></p>
-<form method="post">{% csrf_token %}<button class="btn" name="act" value="pay" type="submit">پرداخت موفق</button>
-<button class="btn ghost" style="margin-top:10px" name="act" value="fail" type="submit">پرداخت ناموفق</button></form></div>
+<div class="notice">{{ '⚠ صفحهٔ آزمایشی (HESAB_MODE=mock). این‌جا هیچ پولی جابه‌جا نمی‌شود.'|t:ui_lang }}</div>
+<div class="card" style="text-align:center"><h3 style="margin-top:0">{{ 'حساب‌پی (شبیه‌ساز)'|t:ui_lang }}</h3>
+<p>{{ order.package|package_name:ui_lang }} · <b>{{ order.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</b></p>
+<form method="post">{% csrf_token %}<button class="btn" name="act" value="pay" type="submit">{{ 'پرداخت موفق'|t:ui_lang }}</button>
+<button class="btn ghost" style="margin-top:10px" name="act" value="fail" type="submit">{{ 'پرداخت ناموفق'|t:ui_lang }}</button></form></div>
 {% endblock %}

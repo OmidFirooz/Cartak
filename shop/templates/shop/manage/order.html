@@ -1,29 +1,29 @@
-{% extends 'shop/base.html' %}{% load fa %}
-{% block robots %}noindex,nofollow{% endblock %}{% block sub %}سفارش {{ order.number|fa }}{% endblock %}
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block robots %}noindex,nofollow{% endblock %}{% block sub %}Order {{ order.number|number_lang:'en' }}{% endblock %}
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='orders' %}
 <div class="card">
-<div class="kv"><span>وضعیت</span><span class="badge {{ order.status }}">{{ order.get_status_display }}</span></div>
-<div class="kv"><span>بسته</span><b>{{ order.package.name }}</b></div>
-<div class="kv"><span>مبلغ · خرید</span><b>{{ order.price_afn|money }} · {{ order.cost_afn|money }}</b></div>
-<div class="kv"><span>موبایل</span><b class="mono">{{ order.phone }}</b></div>
-<div class="kv"><span>ثبت</span><b>{{ order.created_at|jdate }} {{ order.created_at|jtime }}</b></div>
-{% if order.paid_at %}<div class="kv"><span>پرداخت</span><b>{{ order.paid_at|jdate }} {{ order.paid_at|jtime }}</b></div>{% endif %}
-{% if order.transaction_id %}<div class="kv"><span>تراکنش حساب‌پی</span><b class="mono">{{ order.transaction_id }}</b></div>{% endif %}
-{% if order.sender_account %}<div class="kv"><span>حساب پرداخت‌کننده</span><b class="mono">{{ order.sender_account }}</b></div>{% endif %}
-{% if card %}<div class="kv"><span>کارت</span><b class="mono">{{ card.username }} / {{ card.password }}</b></div>{% endif %}
+<div class="kv"><span>Status</span><span class="badge {{ order.status }}">{{ order.status|title }}</span></div>
+<div class="kv"><span>Package</span><b>{{ order.package.name_en|default:order.package.name }}</b></div>
+<div class="kv"><span>Sale price · cost</span><b>{{ order.price_afn|money_lang:'en' }} · {{ order.cost_afn|money_lang:'en' }} AFN</b></div>
+<div class="kv"><span>Phone</span><b class="mono">{{ order.phone }}</b></div>
+<div class="kv"><span>Created</span><b>{{ order.created_at|date:'Y-m-d H:i' }}</b></div>
+{% if order.paid_at %}<div class="kv"><span>Paid</span><b>{{ order.paid_at|date:'Y-m-d H:i' }}</b></div>{% endif %}
+{% if order.transaction_id %}<div class="kv"><span>HesabPay transaction</span><b class="mono">{{ order.transaction_id }}</b></div>{% endif %}
+{% if order.sender_account %}<div class="kv"><span>Payer account</span><b class="mono">{{ order.sender_account }}</b></div>{% endif %}
+{% if card %}<div class="kv"><span>Card</span><b class="mono">{{ card.username }} / {{ card.password }}</b></div>{% endif %}
 {% if order.note %}<div class="err" style="margin-top:10px">{{ order.note }}</div>{% endif %}
 </div>
 {% if order.status == 'paid' or order.status == 'attention' %}
-<form method="post" class="card" onsubmit="return confirm('کارت فعلی خراب علامت زده شود و کارت تازه داده شود؟')">{% csrf_token %}<input type="hidden" name="act" value="replace">
-<p class="small" style="margin-top:0">کارت کار نمی‌کند؟ کارت فعلی «خراب» می‌شود و خریدار در همان لینک کارت تازه را می‌بیند.</p><button class="btn ghost" type="submit">کارت جایگزین بده</button></form>
+<form method="post" class="card" onsubmit="return confirm('Mark the current card as faulty and deliver a replacement?')">{% csrf_token %}<input type="hidden" name="act" value="replace">
+<p class="small" style="margin-top:0">Card not working? Mark it faulty and deliver a replacement on the same order link.</p><button class="btn ghost" type="submit">Replace card</button></form>
 {% endif %}
 {% if order.status != 'paid' %}
 <form method="post" class="card">{% csrf_token %}<input type="hidden" name="act" value="confirm">
-<p class="small" style="margin-top:0">اگر پول در داشبورد حساب‌پی آمده ولی خودکار تأیید نشد، شمارهٔ تراکنش را بنویسید تا کارت تحویل شود.</p>
-<label class="field"><span>شمارهٔ تراکنش حساب‌پی</span><input class="input" name="tx" required></label><button class="btn" type="submit">تأیید دستی و تحویل کارت</button></form>
+<p class="small" style="margin-top:0">If HesabPay shows the payment but this order was not confirmed, enter its transaction ID to deliver the card.</p>
+<label class="field"><span>HesabPay transaction ID</span><input class="input" name="tx" required></label><button class="btn" type="submit">Confirm payment and deliver card</button></form>
 {% endif %}
 {% if order.status == 'pending' or order.status == 'attention' %}
-<form method="post" class="card">{% csrf_token %}<input type="hidden" name="act" value="release"><button class="btn ghost" type="submit">بستن سفارش و آزاد کردن کارت</button></form>{% endif %}
-{% if events %}<h3>اعلان‌های حساب‌پی</h3><div class="card tr"><table><tr><th>زمان</th><th>نتیجه</th><th>تأییدشده</th></tr>{% for e in events %}<tr><td>{{ e.received_at|jtime }}</td><td class="mono">{{ e.outcome }}</td><td>{{ e.verified|yesno:'بله,خیر' }}</td></tr>{% endfor %}</table></div>{% endif %}
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="act" value="release"><button class="btn ghost" type="submit">Close order and release card</button></form>{% endif %}
+{% if events %}<h3>HesabPay notifications</h3><div class="card tr"><table><tr><th>Time</th><th>Result</th><th>Verified</th></tr>{% for e in events %}<tr><td>{{ e.received_at|date:'H:i' }}</td><td class="mono">{{ e.outcome }}</td><td>{{ e.verified|yesno:'Yes,No' }}</td></tr>{% endfor %}</table></div>{% endif %}
 {% endblock %}

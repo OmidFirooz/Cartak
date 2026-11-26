@@ -1,10 +1,11 @@
-<nav class="nav">
-  <a href="{% url 'manage' %}" class="{% if nav == 'home' %}on{% endif %}">داشبورد</a>
-  <a href="{% url 'manage_orders' %}" class="{% if nav == 'orders' %}on{% endif %}">سفارش‌ها</a>
-  <a href="{% url 'manage_stock' %}" class="{% if nav == 'stock' %}on{% endif %}">کارت‌ها</a>
-  <a href="{% url 'manage_import' %}" class="{% if nav == 'import' %}on{% endif %}">+ ورود کارت</a>
-  <a href="{% url 'manage_payments' %}" class="{% if nav == 'pay' %}on{% endif %}">حساب با شرکت</a>
-  <a href="/{{ ADMIN_PATH }}/">تنظیمات</a>
-  <a href="{% url 'manage_logout' %}" onclick="event.preventDefault();document.getElementById('lo').submit()">خروج</a>
+<nav class="nav" aria-label="Management navigation">
+  <a href="{% url 'manage' %}" class="{% if nav == 'home' %}on{% endif %}">Dashboard</a>
+  <a href="{% url 'manage_orders' %}" class="{% if nav == 'orders' %}on{% endif %}">Orders</a>
+  <a href="{% url 'manage_stock' %}" class="{% if nav == 'stock' %}on{% endif %}">Card stock</a>
+  <a href="{% url 'manage_import' %}" class="{% if nav == 'import' %}on{% endif %}">Import cards</a>
+  <a href="{% url 'manage_payments' %}" class="{% if nav == 'pay' %}on{% endif %}">Provider payments</a>
+  <a href="{% url 'manage_settings' %}" class="{% if nav == 'settings' %}on{% endif %}">Packages &amp; prices</a>
+  <a class="nav-admin" href="/{{ ADMIN_PATH }}/">Django admin</a>
+  <a href="{% url 'manage_logout' %}" onclick="event.preventDefault();document.getElementById('lo').submit()">Log out</a>
 </nav>
 <form id="lo" method="post" action="{% url 'manage_logout' %}" hidden>{% csrf_token %}</form>

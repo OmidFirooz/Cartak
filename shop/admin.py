@@ -2,12 +2,13 @@ from django.contrib import admin
 
 from .models import Batch, Card, Order, Package, PaymentEvent, ProviderPayment, SiteConfig
 
-admin.site.site_header = 'کارت‌یار — مدیریت'
+admin.site.site_header = 'CartYar administration'
 
 
 @admin.register(Package)
 class PackageAdmin(admin.ModelAdmin):
-    list_display = ('name', 'data_gb', 'price_afn', 'cost_afn', 'is_active', 'sort_order')
+    list_display = ('name', 'name_en', 'name_ps', 'data_gb', 'price_afn', 'cost_afn', 'is_active', 'sort_order')
+    search_fields = ('name', 'name_en', 'name_ps')
     list_editable = ('price_afn', 'cost_afn', 'is_active', 'sort_order')
 
 
