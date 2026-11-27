@@ -10,21 +10,28 @@
 {% if error %}<div class="err">{{ error|t:ui_lang }}</div>{% endif %}
 <form method="post" action="{% url 'order_create' %}" autocomplete="off">{% csrf_token %}
   <h3>{{ 'بسته را انتخاب کنید'|t:ui_lang }}</h3>
+  <div class="form-grid">
+    <label class="field"><span>{{ 'فیلتر بسته'|t:ui_lang }}</span><select class="input" id="package-filter"><option value="">{{ 'همه بسته‌ها'|t:ui_lang }}</option>{% for p in packages %}<option value="{{ p.id }}">{{ p|package_name:ui_lang }} · {{ p.data_gb|size_lang:ui_lang }} GB</option>{% endfor %}</select></label>
+    <label class="field"><span>{{ 'فیلتر شرکت مخابراتی'|t:ui_lang }}</span><select class="input" id="isp-filter"><option value="">{{ 'همه شرکت‌ها'|t:ui_lang }}</option>{% for isp in isps %}<option value="{{ isp|escape }}">{{ isp }}</option>{% endfor %}</select></label>
+  </div>
   <div class="pk">
-  {% for x in packages %}
-    <label><input type="radio" name="package" value="{{ x.p.id }}" {% if x.left == 0 %}disabled{% endif %} {% if form.package == x.p.id|stringformat:'s' %}checked{% endif %} required>
-      <span class="b"><strong>{{ x.p.data_gb|size_lang:ui_lang }} <small style="font-size:14px">{{ 'گیگ'|t:ui_lang }}</small></strong>
-        <span class="plan-name">{{ x.p|package_name:ui_lang }}</span>
-        <span class="pr">{{ x.p.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</span>
-        {% if x.left == 0 %}<em>{{ 'تمام شد'|t:ui_lang }}</em>{% elif x.left <= 5 %}<span class="low">{{ 'فقط'|t:ui_lang }} {{ x.left|number_lang:ui_lang }} {{ 'عدد مانده'|t:ui_lang }}</span>{% else %}<em>{{ 'موجود'|t:ui_lang }}</em>{% endif %}
+  {% for x in offers %}
+    <label class="offer-card" data-package="{{ x.package_id }}" data-isp="{{ x.isp|escape }}"><input type="radio" name="offer" value="{{ x.first_card }}" {% if form.offer == x.first_card|stringformat:'s' %}checked{% endif %} required>
+      <span class="b"><strong>{{ x.package__data_gb|size_lang:ui_lang }} <small style="font-size:14px">{{ 'گیگ'|t:ui_lang }}</small></strong>
+        <span class="plan-name">{{ x.pkg|package_name:ui_lang }}</span>
+        <span class="small">{{ x.isp }}</span>
+        <span class="pr">{{ x.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</span>
+        <em>{{ 'تعداد موجود:'|t:ui_lang }} {{ x.left|number_lang:ui_lang }}</em>
       </span></label>
   {% empty %}<p class="small">{{ 'فعلاً بسته‌ای برای فروش نیست.'|t:ui_lang }}</p>{% endfor %}
   </div>
-  <label class="field"><span>{{ 'شمارهٔ موبایل شما (برای پیگیری)'|t:ui_lang }}</span>
-    <input class="input" name="phone" type="tel" inputmode="numeric" placeholder="0791234567" value="{{ form.phone }}" required maxlength="16"></label>
+  <label class="field"><span>{{ 'شمارهٔ موبایل شما (برای پیگیری)'|t:ui_lang }}</span><input class="input" name="phone" type="tel" inputmode="numeric" placeholder="0791234567" value="{{ form.phone }}" required maxlength="16"></label>
   <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <button class="btn" type="submit">{{ 'پرداخت با حساب‌پی'|t:ui_lang }}</button>
   <p class="small" style="text-align:center;margin-top:10px">{{ 'پرداخت روی صفحهٔ امن حساب‌پی انجام می‌شود؛ ما اطلاعات حساب شما را نمی‌بینیم.'|t:ui_lang }}</p>
 </form>
 <div class="foot">{{ shop_support_text }}{% if cfg.whatsapp %}<br><a href="https://wa.me/93{{ cfg.whatsapp|slice:'1:' }}" rel="noopener">{{ 'واتساپ پشتیبانی:'|t:ui_lang }} <span class="mono">{{ cfg.whatsapp }}</span></a>{% endif %}</div>
 {% endblock %}
+{% block js %}<script>
+(function(){var p=document.getElementById('package-filter'),i=document.getElementById('isp-filter');function filter(){document.querySelectorAll('.offer-card').forEach(function(c){var show=(!p.value||c.dataset.package===p.value)&&(!i.value||c.dataset.isp===i.value);c.hidden=!show;var r=c.querySelector('input');if(r){r.disabled=!show;if(!show)r.checked=false}})}p.addEventListener('change',filter);i.addEventListener('change',filter);filter()})();
+</script>{% endblock %}

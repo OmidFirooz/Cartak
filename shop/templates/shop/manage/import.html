@@ -3,7 +3,13 @@
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='import' %}
 <form method="post" class="card">{% csrf_token %}
-  <label class="field"><span>Package</span><select class="input" name="package" required><option value="">— Select a package —</option>{% for p in packages %}<option value="{{ p.id }}" {% if pkg == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name_en|default:p.name }}</option>{% endfor %}</select></label>
+  <label class="field"><span>Package size</span><select class="input" name="package" required><option value="">— Select a package —</option>{% for p in packages %}<option value="{{ p.id }}" {% if pkg == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name_en|default:p.name }} · {{ p.data_gb }} GB</option>{% endfor %}</select></label>
+  <div class="form-grid">
+    <label class="field"><span>ISP / provider</span><input class="input" name="isp" maxlength="80" value="{{ isp }}" placeholder="e.g. Afghan Wireless" required></label>
+    <label class="field"><span>Customer price for these cards (AFN)</span><input class="input" name="price_afn" type="number" min="1" step="1" value="{{ price }}" required></label>
+    <label class="field"><span>What you paid per card (AFN)</span><input class="input" name="cost_afn" type="number" min="0" step="1" value="{{ cost }}" required></label>
+  </div>
+  <p class="small">Each imported card saves these amounts. If the price or your cost changed, enter the new amounts for that import. Import cards with different amounts in separate batches.</p>
   <label class="field"><span>Cards — one per line, username and password separated by a space, comma, or tab</span><textarea class="input" name="text" placeholder="12345 67890&#10;23456 11111" required>{{ text }}</textarea></label>
   <label class="field"><span>Batch label (optional)</span><input class="input" name="label" value="{{ label }}" placeholder="e.g. November stock"></label>
   <button class="btn ghost" type="submit" name="act" value="preview">Preview import</button>

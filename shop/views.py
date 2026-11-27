@@ -33,20 +33,41 @@ def client_ip(request):
 # ═════════════ بخش عمومی (خریدار) ═════════════
 def home(request, error='', form=None):
     services.expire_stale_orders()
-    pk = Package.objects.filter(is_active=True)
-    counts = dict(Card.objects.filter(status=Card.AVAILABLE).values_list('package_id').annotate(n=Count('id')))
-    packages = [{'p': p, 'left': counts.get(p.id, 0)} for p in pk]
-    return render(request, 'shop/home.html', {'packages': packages, 'error': error, 'form': form or {}})
+    gateway_fee = SiteConfig.get().gateway_fee_percent
+    offers = list(Card.objects.filter(status=Card.AVAILABLE, package__is_active=True)
+                  .values('package_id', 'package__name', 'package__name_en', 'package__name_ps',
+                          'package__data_gb', 'isp', 'price_afn').annotate(left=Count('id'))
+                  .order_by('package__sort_order', 'package__data_gb', 'isp', 'price_afn'))
+    filtered_offers = []
+    for offer in offers:
+        fee = int((Decimal(offer['price_afn']) * gateway_fee / 100).quantize(Decimal('1')))
+        if offer['price_afn'] - fee <= 0:
+            continue
+        card = Card.objects.filter(package_id=offer['package_id'], isp=offer['isp'], price_afn=offer['price_afn'],
+                                   cost_afn__lt=offer['price_afn'] - fee, status=Card.AVAILABLE)
+        offer['left'] = card.count()
+        offer['first_card'] = card.order_by('cost_afn', 'id').values_list('id', flat=True).first()
+        if offer['first_card']:
+            filtered_offers.append(offer)
+    offers = filtered_offers
+    package_ids = {offer['package_id'] for offer in offers}
+    packages_by_id = Package.objects.in_bulk(package_ids)
+    for offer in offers:
+        offer['pkg'] = packages_by_id[offer['package_id']]
+    packages = Package.objects.filter(pk__in={o['package_id'] for o in offers}, is_active=True)
+    isps = sorted({o['isp'] for o in offers}, key=str.casefold)
+    return render(request, 'shop/home.html', {'offers': offers, 'packages': packages, 'isps': isps,
+                                               'error': error, 'form': form or {}})
 
 
 @require_POST
 def order_create(request):
-    form = {'package': request.POST.get('package', ''), 'phone': request.POST.get('phone', '')}
+    form = {'offer': request.POST.get('offer', ''), 'phone': request.POST.get('phone', '')}
     if request.POST.get('website'):                       # honeypot: انسان این فیلد را نمی‌بیند
         return HttpResponse(status=204)
     try:
         order = services.create_order(
-            form['package'], form['phone'], client_ip(request),
+            form['offer'], form['phone'], client_ip(request),
             lambda o: '%s/o/%s/?result=success' % (settings.SITE_URL, o.code),
             lambda o: '%s/o/%s/?result=failed' % (settings.SITE_URL, o.code))
     except ShopError as e:
@@ -217,30 +238,43 @@ def order_manage(request, pk):
 @staff_required
 def stock(request):
     cfg = SiteConfig.get()
-    counts = {}
-    for pid, st, n in Card.objects.values_list('package_id', 'status').annotate(n=Count('id')):
-        counts.setdefault(pid, {})[st] = n
-    rows = [{'p': p, 'c': counts.get(p.id, {})} for p in Package.objects.all()]
+    grouped = {}
+    for pid, isp, price, cost, st, n in Card.objects.values_list('package_id', 'isp', 'price_afn', 'cost_afn', 'status').annotate(n=Count('id')):
+        grouped.setdefault((pid, isp, price, cost), {})[st] = n
+    packages_by_id = Package.objects.in_bulk({key[0] for key in grouped})
+    rows = [{'p': packages_by_id[pid], 'isp': isp, 'price': price, 'cost': cost, 'c': counts}
+            for (pid, isp, price, cost), counts in grouped.items()]
+    rows.sort(key=lambda r: (r['p'].sort_order, r['p'].data_gb, r['isp'].casefold(), r['price'], r['cost']))
     return render(request, 'shop/manage/stock.html', {'rows': rows, 'low': cfg.low_stock, 'batches': Batch.objects.annotate(n=Count('cards'))[:15]})
 
 
 @staff_required
 def import_cards(request):
     packages = Package.objects.all()
-    ctx = {'packages': packages, 'text': '', 'pkg': ''}
+    ctx = {'packages': packages, 'text': '', 'pkg': '', 'isp': '', 'price': '', 'cost': ''}
     if request.method == 'POST':
         text, pkg_id, label = request.POST.get('text', ''), request.POST.get('package', ''), request.POST.get('label', '').strip()
-        ctx.update(text=text, pkg=pkg_id, label=label)
+        isp, raw_price, raw_cost = request.POST.get('isp', '').strip(), request.POST.get('price_afn', ''), request.POST.get('cost_afn', '')
+        ctx.update(text=text, pkg=pkg_id, label=label, isp=isp, price=raw_price, cost=raw_cost)
         try:
             package = packages.get(pk=pkg_id)
         except (Package.DoesNotExist, ValueError):
             package = None
             messages.error(request, 'Select a package.')
         if package:
+            try:
+                price, cost = int(services.digits(raw_price)), int(services.digits(raw_cost))
+                fee = int((Decimal(price) * SiteConfig.get().gateway_fee_percent / 100).quantize(Decimal('1')))
+                if (not isp or len(isp) > 80 or price < 1 or price > 2147483647
+                        or cost < 0 or cost > 2147483647 or price - cost - fee <= 0):
+                    raise ValueError
+            except ValueError:
+                messages.error(request, 'Enter the ISP and valid prices. Customer price must be higher than your cost plus the estimated HesabPay fee, so each sale earns money.')
+                return render(request, 'shop/manage/import.html', ctx)
             if request.POST.get('act') == 'import':
                 try:
-                    n, pv = services.import_cards(package, text, label or 'Import %s' % timezone.localdate())
-                    messages.success(request, '%d cards added to %s.' % (n, package.name_en or package.name))
+                    n, pv = services.import_cards(package, text, label or 'Import %s' % timezone.localdate(), isp, price, cost)
+                    messages.success(request, '%d cards added for %s · %s.' % (n, isp, package.name_en or package.name))
                     return redirect('manage_stock')
                 except ShopError as e:
                     messages.error(request, str(e))
@@ -277,24 +311,21 @@ def manage_settings(request):
                 name_en = request.POST.get('name_en', '').strip()
                 name_ps = request.POST.get('name_ps', '').strip()
                 data_gb = Decimal(request.POST.get('data_gb', ''))
-                price = int(request.POST.get('price_afn', ''))
-                cost = int(request.POST.get('cost_afn', ''))
                 sort_order = int(request.POST.get('sort_order', '0') or 0)
                 if (not name or len(name) > 60 or len(name_en) > 60 or len(name_ps) > 60
                         or data_gb <= 0 or data_gb > Decimal('99999.9')
-                        or price <= 0 or price > 2147483647 or cost < 0 or cost > 2147483647
                         or sort_order < 0 or sort_order > 32767):
                     raise ValueError
                 package = selected or Package()
                 package.name, package.name_en, package.name_ps = name, name_en, name_ps
-                package.data_gb, package.price_afn, package.cost_afn = data_gb, price, cost
+                package.data_gb = data_gb
                 package.sort_order = sort_order
                 package.is_active = request.POST.get('is_active') == 'on'
                 package.save()
-                messages.success(request, 'Package saved. Its price applies to new orders; existing orders keep their original price.')
+                messages.success(request, 'Package size saved. Set ISP and card prices when importing cards.')
                 return redirect('manage_settings')
             except (ValueError, InvalidOperation):
-                messages.error(request, 'Enter a name, positive data size and sale price, and a non-negative cost and order.')
+                messages.error(request, 'Enter a name, positive data size, and a valid display order.')
         elif action == 'delete' and selected:
             if selected.cards.exists() or selected.orders.exists():
                 selected.is_active = False

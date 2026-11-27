@@ -2,12 +2,12 @@ from django.core.management.base import BaseCommand
 
 from shop.models import Card, Package, SiteConfig
 
-DEFAULTS = [  # Dari name, English name, Pashto name, GB, sale price, purchase cost
-    ('۱ گیگابایت', '1 GB', '۱ ګیګابایټ', 1, 40, 35),
-    ('۲ گیگابایت', '2 GB', '۲ ګیګابایټ', 2, 70, 60),
-    ('۳ گیگابایت', '3 GB', '۳ ګیګابایټ', 3, 100, 80),
-    ('۵ گیگابایت', '5 GB', '۵ ګیګابایټ', 5, 150, 120),
-    ('۱۰ گیگابایت', '10 GB', '۱۰ ګیګابایټ', 10, 240, 200),
+DEFAULTS = [  # Dari name, English name, Pashto name, GB
+    ('۱ گیگابایت', '1 GB', '۱ ګیګابایټ', 1),
+    ('۲ گیگابایت', '2 GB', '۲ ګیګابایټ', 2),
+    ('۳ گیگابایت', '3 GB', '۳ ګیګابایټ', 3),
+    ('۵ گیگابایت', '5 GB', '۵ ګیګابایټ', 5),
+    ('۱۰ گیگابایت', '10 GB', '۱۰ ګیګابایټ', 10),
 ]
 
 
@@ -30,9 +30,9 @@ class Command(BaseCommand):
             config.support_text_ps = 'که مرستې ته اړتیا لرئ، له موږ سره اړیکه ونیسئ.'; config_changed = True
         if config_changed:
             config.save()
-        for i, (n, name_en, name_ps, g, price, cost) in enumerate(DEFAULTS):
+        for i, (n, name_en, name_ps, g) in enumerate(DEFAULTS):
             p, made = Package.objects.get_or_create(data_gb=g, defaults=dict(
-                name=n, name_en=name_en, name_ps=name_ps, price_afn=price, cost_afn=cost, sort_order=i))
+                name=n, name_en=name_en, name_ps=name_ps, sort_order=i))
             missing = []
             if not p.name_en:
                 p.name_en = name_en; missing.append('name_en')
@@ -44,5 +44,6 @@ class Command(BaseCommand):
                 u = 50000 + g * 100
                 for k in range(8):
                     if not Card.objects.filter(username=str(u + k)).exists():
-                        c = Card(package=p, username=str(u + k)); c.password = str(70000 + k * 13 + g); c.save()
+                        c = Card(package=p, username=str(u + k), isp='Demo ISP', price_afn=1, cost_afn=0)
+                        c.password = str(70000 + k * 13 + g); c.save()
         self.stdout.write('بسته‌ها آماده است.')

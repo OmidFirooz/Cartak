@@ -7,15 +7,15 @@ admin.site.site_header = 'CartYar administration'
 
 @admin.register(Package)
 class PackageAdmin(admin.ModelAdmin):
-    list_display = ('name', 'name_en', 'name_ps', 'data_gb', 'price_afn', 'cost_afn', 'is_active', 'sort_order')
+    list_display = ('name', 'name_en', 'name_ps', 'data_gb', 'is_active', 'sort_order')
     search_fields = ('name', 'name_en', 'name_ps')
-    list_editable = ('price_afn', 'cost_afn', 'is_active', 'sort_order')
+    list_editable = ('is_active', 'sort_order')
 
 
 @admin.register(Card)
 class CardAdmin(admin.ModelAdmin):
-    list_display = ('username', 'package', 'status', 'batch', 'sold_at')
-    list_filter = ('status', 'package', 'batch')
+    list_display = ('username', 'isp', 'package', 'price_afn', 'cost_afn', 'status', 'batch', 'sold_at')
+    list_filter = ('status', 'isp', 'package', 'batch')
     search_fields = ('username',)
     exclude = ('password_enc',)
     readonly_fields = ('order', 'sold_at')
@@ -23,8 +23,8 @@ class CardAdmin(admin.ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('code', 'package', 'phone', 'price_afn', 'status', 'created_at')
-    list_filter = ('status', 'package')
+    list_display = ('code', 'package', 'isp', 'phone', 'price_afn', 'status', 'created_at')
+    list_filter = ('status', 'isp', 'package')
     search_fields = ('phone', 'transaction_id')
     readonly_fields = [f.name for f in Order._meta.fields]
 

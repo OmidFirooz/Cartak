@@ -35,7 +35,7 @@ def create_session(order, success_url, failure_url):
                 'expires_at': timezone.now() + timedelta(minutes=settings.ORDER_TTL_MINUTES)}
     body = {
         'user_id': order.code,
-        'items': [{'id': str(order.package_id), 'name': order.package.name[:500], 'price': float(order.price_afn)}],
+        'items': [{'id': str(order.package_id), 'name': (order.package.name + ' · ' + order.isp)[:500], 'price': float(order.price_afn)}],
         'redirect_success_url': success_url,
         'redirect_failure_url': failure_url,
     }

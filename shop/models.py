@@ -54,8 +54,6 @@ class Package(models.Model):
     name_en = models.CharField(max_length=60, blank=True)
     name_ps = models.CharField(max_length=60, blank=True)
     data_gb = models.DecimalField('حجم (گیگابایت)', max_digits=6, decimal_places=1)
-    price_afn = models.PositiveIntegerField('قیمت فروش (افغانی)')
-    cost_afn = models.PositiveIntegerField('قیمت خرید از شرکت (افغانی)')
     is_active = models.BooleanField('فعال', default=True)
     sort_order = models.PositiveSmallIntegerField('ترتیب', default=0)
 
@@ -73,10 +71,6 @@ class Package(models.Model):
         if language == 'ps' and self.name_ps:
             return self.name_ps
         return self.name
-
-    @property
-    def profit(self):
-        return self.price_afn - self.cost_afn
 
     def available_count(self):
         return self.cards.filter(status=Card.AVAILABLE).count()
@@ -100,6 +94,9 @@ class Card(models.Model):
     AVAILABLE, RESERVED, SOLD, BAD = 'available', 'reserved', 'sold', 'bad'
     STATUS = [(AVAILABLE, 'موجود'), (RESERVED, 'رزرو'), (SOLD, 'فروخته'), (BAD, 'خراب')]
     package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name='cards', verbose_name='بسته')
+    isp = models.CharField('شرکت مخابراتی', max_length=80, default='Other / Unknown', db_index=True)
+    price_afn = models.PositiveIntegerField('قیمت فروش کارت (افغانی)', default=0)
+    cost_afn = models.PositiveIntegerField('قیمت خرید کارت (افغانی)', default=0)
     batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name='cards', verbose_name='دسته')
     username = models.CharField('نام کاربری', max_length=40, unique=True)
     password_enc = models.TextField(editable=False, default='')
@@ -111,7 +108,7 @@ class Card(models.Model):
     class Meta:
         verbose_name = 'کارت'
         verbose_name_plural = 'کارت‌ها'
-        indexes = [models.Index(fields=['package', 'status'])]
+        indexes = [models.Index(fields=['package', 'status']), models.Index(fields=['isp', 'package', 'status'], name='shop_card_isp_pack_status')]
 
     def __str__(self):
         return self.username
@@ -143,6 +140,7 @@ class Order(models.Model):
               (FAILED, 'ناموفق'), (ATTENTION, 'نیاز به بررسی')]
     code = models.CharField(max_length=40, unique=True, default=new_code, editable=False)
     package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name='orders', verbose_name='بسته')
+    isp = models.CharField('شرکت مخابراتی', max_length=80, default='Other / Unknown')
     phone = models.CharField('موبایل', max_length=12)
     price_afn = models.PositiveIntegerField('قیمت')           # قیمت لحظهٔ سفارش
     cost_afn = models.PositiveIntegerField('قیمت خرید')

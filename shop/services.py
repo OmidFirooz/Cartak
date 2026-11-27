@@ -6,11 +6,11 @@ from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db import IntegrityError, transaction
+from django.db import F, IntegrityError, transaction
 from django.utils import timezone
 
 from . import hesab
-from .models import Batch, Card, Order, Package, PaymentEvent
+from .models import Batch, Card, Order, Package, PaymentEvent, SiteConfig
 
 log = logging.getLogger('shop')
 
@@ -42,7 +42,10 @@ def normalize_phone(raw):
 def reserve_card(order):
     """یک کارت موجود را برای سفارش رزرو می‌کند. هر UPDATE شرطی فقط یک بار موفق می‌شود، پس
     دو خریدار هم‌زمان هرگز یک کارت نمی‌گیرند."""
-    for pk in Card.objects.filter(package_id=order.package_id, status=Card.AVAILABLE).order_by('id').values_list('pk', flat=True)[:20]:
+    fee = int((Decimal(order.price_afn) * SiteConfig.get().gateway_fee_percent / 100).quantize(Decimal('1')))
+    candidates = Card.objects.filter(package_id=order.package_id, isp=order.isp, price_afn=order.price_afn,
+                                    cost_afn__lt=order.price_afn - fee, status=Card.AVAILABLE).order_by('cost_afn', 'id')
+    for pk in candidates.values_list('pk', flat=True)[:20]:
         if Card.objects.filter(pk=pk, status=Card.AVAILABLE).update(status=Card.RESERVED, order=order):
             return Card.objects.get(pk=pk)
     return None
@@ -67,23 +70,27 @@ def check_limits(ip, phone):
             raise ShopError('درخواست‌های زیاد. چند دقیقه بعد دوباره تلاش کنید.')
 
 
-def create_order(package_id, phone_raw, ip, success_url_fn, failure_url_fn):
+def create_order(offer_id, phone_raw, ip, success_url_fn, failure_url_fn):
     expire_stale_orders()
     phone = normalize_phone(phone_raw)
     if not phone:
         raise ShopError('شمارهٔ موبایل درست نیست. مثال: 0791234567')
     try:
-        package = Package.objects.get(pk=package_id, is_active=True)
-    except (Package.DoesNotExist, ValueError, TypeError):
+        offer = Card.objects.select_related('package').get(pk=offer_id, package__is_active=True)
+        package = offer.package
+    except (Card.DoesNotExist, ValueError, TypeError):
         raise ShopError('این بسته موجود نیست.')
     check_limits(ip, phone)
     now = timezone.now()
     with transaction.atomic():
-        order = Order.objects.create(package=package, phone=phone, price_afn=package.price_afn, cost_afn=package.cost_afn,
+        order = Order.objects.create(package=package, isp=offer.isp, phone=phone,
+                                     price_afn=offer.price_afn, cost_afn=offer.cost_afn,
                                      expires_at=now + timedelta(minutes=settings.ORDER_TTL_MINUTES), ip=ip or None)
         if not reserve_card(order):
             transaction.set_rollback(True)
             raise ShopError('موجودی «%s» تمام شد. بستهٔ دیگری انتخاب کنید یا بعداً بیایید.' % package.name)
+        order.cost_afn = order.cards.get(status=Card.RESERVED).cost_afn
+        order.save(update_fields=['cost_afn'])
     try:
         s = hesab.create_session(order, success_url_fn(order), failure_url_fn(order))
     except hesab.GatewayError as e:
@@ -139,6 +146,7 @@ def complete_order(order, transaction_id, sender='', manual=False):
                                                      note='پول دریافت شد ولی کارتی موجود نبود. کارت اضافه کنید و سفارش را دستی تحویل دهید یا پول را برگردانید.')
             log.error('PAID BUT NO CARD order=%s', order.pk)
             return True
+        Order.objects.filter(pk=order.pk).update(cost_afn=card.cost_afn)
         Card.objects.filter(pk=card.pk).update(status=Card.SOLD, sold_at=timezone.now(), order=order)
         return True
 
@@ -155,6 +163,7 @@ def replace_card(order):
         if old:
             Card.objects.filter(pk=old.pk).update(status=Card.BAD)
         Card.objects.filter(pk=new.pk).update(status=Card.SOLD, sold_at=timezone.now())
+        Order.objects.filter(pk=order.pk).update(cost_afn=F('cost_afn') + new.cost_afn)
         if order.status == Order.ATTENTION:
             Order.objects.filter(pk=order.pk).update(status=Order.PAID, note='')
     return new
@@ -231,14 +240,15 @@ def preview_import(text):
     return {'fresh': fresh, 'dup_db': sorted(existing), 'dup_paste': dup_in_paste, 'invalid': invalid}
 
 
-def import_cards(package, text, label):
+def import_cards(package, text, label, isp, price_afn, cost_afn):
     pv = preview_import(text)
     if not pv['fresh']:
         raise ShopError('No new cards to import.')
     with transaction.atomic():
         batch = Batch.objects.create(label=label or 'دسته')
         for u, p in pv['fresh']:
-            c = Card(package=package, batch=batch, username=u)
+            c = Card(package=package, batch=batch, username=u,
+                     isp=isp.strip()[:80], price_afn=price_afn, cost_afn=cost_afn)
             c.password = p
             c.save()
     return len(pv['fresh']), pv

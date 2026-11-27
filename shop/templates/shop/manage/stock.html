@@ -3,8 +3,8 @@
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='stock' %}
 <a class="btn" href="{% url 'manage_import' %}" style="margin-bottom:12px">+ Import cards</a>
-<div class="card tr"><table><tr><th>Package</th><th>Available</th><th>Reserved</th><th>Sold</th><th>Bad</th></tr>
-{% for r in rows %}<tr><td><b>{{ r.p.name_en|default:r.p.name }}</b>{% if not r.p.is_active %} <span class="badge">Inactive</span>{% endif %}</td>
+<div class="card tr"><table><tr><th>ISP / provider</th><th>Package</th><th>Customer price</th><th>Your cost</th><th>Available</th><th>Reserved</th><th>Sold</th><th>Bad</th></tr>
+{% for r in rows %}<tr><td><b>{{ r.isp }}</b></td><td><b>{{ r.p.name_en|default:r.p.name }}</b>{% if not r.p.is_active %} <span class="badge">Inactive</span>{% endif %}</td><td>{{ r.price|number_lang:'en' }} AFN</td><td>{{ r.cost|number_lang:'en' }} AFN</td>
 <td><b {% if r.c.available|default:0 <= low %}style="color:var(--gold)"{% endif %}>{{ r.c.available|default:0|number_lang:'en' }}</b></td><td>{{ r.c.reserved|default:0|number_lang:'en' }}</td><td>{{ r.c.sold|default:0|number_lang:'en' }}</td><td>{{ r.c.bad|default:0|number_lang:'en' }}</td></tr>{% endfor %}</table></div>
 <h3>Recent imports</h3>
 <div class="card">{% for b in batches %}<div class="kv"><span>{{ b.label }}</span><b>{{ b.n|number_lang:'en' }} cards · {{ b.created_at|date:'Y-m-d' }}</b></div>{% empty %}<p class="small">No cards imported yet.</p>{% endfor %}</div>
