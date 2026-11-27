@@ -21,5 +21,7 @@ urlpatterns = [
     path('manage/stock/', views.stock, name='manage_stock'),
     path('manage/import/', views.import_cards, name='manage_import'),
     path('manage/payments/', views.provider_payments, name='manage_payments'),
+    path('manage/isps/', views.manage_isps, name='manage_isps'),
+    path('manage/isps/<int:pk>/', views.isp_detail, name='manage_isp_detail'),
     path('manage/settings/', views.manage_settings, name='manage_settings'),
 ]

@@ -5,7 +5,7 @@
 <form method="post" class="card">{% csrf_token %}
   <label class="field"><span>Package size</span><select class="input" name="package" required><option value="">— Select a package —</option>{% for p in packages %}<option value="{{ p.id }}" {% if pkg == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name_en|default:p.name }} · {{ p.data_gb }} GB</option>{% endfor %}</select></label>
   <div class="form-grid">
-    <label class="field"><span>ISP / provider</span><input class="input" name="isp" maxlength="80" value="{{ isp }}" placeholder="e.g. Afghan Wireless" required></label>
+    <label class="field"><span>ISP / provider</span><select class="input" name="isp" required><option value="">— Select an ISP —</option>{% for i in isps %}<option value="{{ i.id }}" {% if isp == i.id|stringformat:'s' %}selected{% endif %}>{{ i.name }}</option>{% endfor %}</select>{% if not isps %}<small class="small">Add an ISP first in <a href="{% url 'manage_isps' %}">ISPs</a>.</small>{% endif %}</label>
     <label class="field"><span>Customer price for these cards (AFN)</span><input class="input" name="price_afn" type="number" min="1" step="1" value="{{ price }}" required></label>
     <label class="field"><span>What you paid per card (AFN)</span><input class="input" name="cost_afn" type="number" min="0" step="1" value="{{ cost }}" required></label>
   </div>

@@ -44,7 +44,7 @@ def reserve_card(order):
     """یک کارت موجود را برای سفارش رزرو می‌کند. هر UPDATE شرطی فقط یک بار موفق می‌شود، پس
     دو خریدار هم‌زمان هرگز یک کارت نمی‌گیرند."""
     fee = int((Decimal(order.price_afn) * SiteConfig.get().gateway_fee_percent / 100).quantize(Decimal('1')))
-    candidates = Card.objects.filter(package_id=order.package_id, isp=order.isp, price_afn=order.price_afn,
+    candidates = Card.objects.filter(package_id=order.package_id, isp_id=order.isp_id, isp__is_active=True, price_afn=order.price_afn,
                                     cost_afn__lt=order.price_afn - fee, status=Card.AVAILABLE).order_by('cost_afn', 'id')
     for pk in candidates.values_list('pk', flat=True)[:20]:
         if Card.objects.filter(pk=pk, status=Card.AVAILABLE).update(status=Card.RESERVED, order=order):
@@ -77,7 +77,7 @@ def create_order(offer_id, phone_raw, ip, success_url_fn, failure_url_fn):
     if not phone:
         raise ShopError('شمارهٔ موبایل درست نیست. مثال: 0791234567')
     try:
-        offer = Card.objects.select_related('package').get(pk=offer_id, package__is_active=True)
+        offer = Card.objects.select_related('package').get(pk=offer_id, package__is_active=True, isp__is_active=True)
         package = offer.package
     except (Card.DoesNotExist, ValueError, TypeError):
         raise ShopError('این بسته موجود نیست.')
@@ -249,7 +249,7 @@ def import_cards(package, text, label, isp, price_afn, cost_afn):
         batch = Batch.objects.create(label=label or 'دسته')
         for u, p in pv['fresh']:
             c = Card(package=package, batch=batch, username=u,
-                     isp=isp.strip()[:80], price_afn=price_afn, cost_afn=cost_afn)
+                     isp=isp, price_afn=price_afn, cost_afn=cost_afn)
             c.password = p
             c.save()
     return len(pv['fresh']), pv

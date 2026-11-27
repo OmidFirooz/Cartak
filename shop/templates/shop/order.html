@@ -13,7 +13,7 @@
   </div>
   <div class="card">
     <div class="kv"><span>{{ 'بسته'|t:ui_lang }}</span><b>{{ order.package|package_name:ui_lang }}</b></div>
-    <div class="kv"><span>{{ 'شرکت مخابراتی'|t:ui_lang }}</span><b>{{ order.isp }}</b></div>
+    <div class="kv"><span>{{ 'شرکت مخابراتی'|t:ui_lang }}</span><b>{{ order.isp.name }}</b></div>
     <div class="kv"><span>{{ 'مبلغ'|t:ui_lang }}</span><b>{{ order.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</b></div>
     <div class="kv"><span>{{ 'تاریخ'|t:ui_lang }}</span><b>{{ order.paid_at|date_lang:ui_lang }}</b></div>
     <div class="kv"><span>{{ 'شمارهٔ سفارش'|t:ui_lang }}</span><b>{{ order.number|number_lang:ui_lang }}</b></div>
@@ -31,7 +31,7 @@
   </div>
   <div class="card">
     <div class="kv"><span>{{ 'بسته'|t:ui_lang }}</span><b>{{ order.package|package_name:ui_lang }}</b></div>
-    <div class="kv"><span>{{ 'شرکت مخابراتی'|t:ui_lang }}</span><b>{{ order.isp }}</b></div>
+    <div class="kv"><span>{{ 'شرکت مخابراتی'|t:ui_lang }}</span><b>{{ order.isp.name }}</b></div>
     <div class="kv"><span>{{ 'مبلغ'|t:ui_lang }}</span><b>{{ order.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</b></div>
   </div>
   {% if remaining > 0 %}

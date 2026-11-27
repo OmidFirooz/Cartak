@@ -12,14 +12,14 @@
   <h3>{{ 'بسته را انتخاب کنید'|t:ui_lang }}</h3>
   <div class="form-grid">
     <label class="field"><span>{{ 'فیلتر بسته'|t:ui_lang }}</span><select class="input" id="package-filter"><option value="">{{ 'همه بسته‌ها'|t:ui_lang }}</option>{% for p in packages %}<option value="{{ p.id }}">{{ p|package_name:ui_lang }} · {{ p.data_gb|size_lang:ui_lang }} GB</option>{% endfor %}</select></label>
-    <label class="field"><span>{{ 'فیلتر شرکت مخابراتی'|t:ui_lang }}</span><select class="input" id="isp-filter"><option value="">{{ 'همه شرکت‌ها'|t:ui_lang }}</option>{% for isp in isps %}<option value="{{ isp|escape }}">{{ isp }}</option>{% endfor %}</select></label>
+    <label class="field"><span>{{ 'فیلتر شرکت مخابراتی'|t:ui_lang }}</span><select class="input" id="isp-filter"><option value="">{{ 'همه شرکت‌ها'|t:ui_lang }}</option>{% for isp in isps %}<option value="{{ isp.0 }}">{{ isp.1 }}</option>{% endfor %}</select></label>
   </div>
   <div class="pk">
   {% for x in offers %}
-    <label class="offer-card" data-package="{{ x.package_id }}" data-isp="{{ x.isp|escape }}"><input type="radio" name="offer" value="{{ x.first_card }}" {% if form.offer == x.first_card|stringformat:'s' %}checked{% endif %} required>
+    <label class="offer-card" data-package="{{ x.package_id }}" data-isp="{{ x.isp_id }}"><input type="radio" name="offer" value="{{ x.first_card }}" {% if form.offer == x.first_card|stringformat:'s' %}checked{% endif %} required>
       <span class="b"><strong>{{ x.package__data_gb|size_lang:ui_lang }} <small style="font-size:14px">{{ 'گیگ'|t:ui_lang }}</small></strong>
         <span class="plan-name">{{ x.pkg|package_name:ui_lang }}</span>
-        <span class="small">{{ x.isp }}</span>
+        <span class="small">{{ x.isp__name }}</span>
         <span class="pr">{{ x.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</span>
         <em>{{ 'تعداد موجود:'|t:ui_lang }} {{ x.left|number_lang:ui_lang }}</em>
       </span></label>

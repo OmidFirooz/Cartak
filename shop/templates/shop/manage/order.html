@@ -5,7 +5,7 @@
 <div class="card">
 <div class="kv"><span>Status</span><span class="badge {{ order.status }}">{{ order.status|title }}</span></div>
 <div class="kv"><span>Package</span><b>{{ order.package.name_en|default:order.package.name }}</b></div>
-<div class="kv"><span>ISP / provider</span><b>{{ order.isp }}</b></div>
+<div class="kv"><span>ISP / provider</span><b>{{ order.isp.name }}</b></div>
 <div class="kv"><span>Sale price · cost</span><b>{{ order.price_afn|money_lang:'en' }} · {{ order.cost_afn|money_lang:'en' }} AFN</b></div>
 <div class="kv"><span>Phone</span><b class="mono">{{ order.phone }}</b></div>
 <div class="kv"><span>Created</span><b>{{ order.created_at|date:'Y-m-d H:i' }}</b></div>

@@ -47,7 +47,9 @@ The free Render web service is suitable only for a short integration test. It sl
 
 Render Free storage is temporary and its free Postgres database expires after 30 days. For ongoing sales, use paid persistent storage or a durable database and a plan that does not discard this app's data.
 ## Daily use
-- **Add cards:** Owner panel → **Import cards**: choose the package size, enter the ISP, the customer price, and what you paid per card, then paste card credentials (one per line), preview, and import. Each card keeps these prices, so another ISP or later purchase can use different prices. If cards in one purchase have different prices or costs, import them as separate batches. Customers can filter by package or ISP.
+- **Manage ISPs:** Owner panel → **ISPs**: add each provider and optional contact details. Open an ISP account to see cards imported, cards sold by package, sales revenue, purchase cost, payments made, and the remaining balance. Payments are tracked separately for each ISP.
+- Existing cards and payments without an ISP recorded are migrated to an inactive **Other / Unknown** account. Assign the old cards and payments to the correct ISP in Django admin to include them in the right account and make old stock available to customers.
+- **Add cards:** Owner panel → **Import cards**: choose the package size and ISP, enter the customer price and what you paid per card, then paste card credentials (one per line), preview, and import. Each card keeps its own ISP and prices. If cards in one purchase have different prices or costs, import them as separate batches. Customers can filter by package or ISP.
 - **Dashboard:** today / 7 / 30 day profit, stock with low-stock warnings, what you owe the ISP, recent sales.
 - **Problem orders** (red banner): money arrived but no card was available, or the amount did not match. Open the order → add cards, then "confirm manually", or replace/close it.
 - **Bad card:** order page → "replace card": the old card is marked bad and the buyer sees the new one on the same link.

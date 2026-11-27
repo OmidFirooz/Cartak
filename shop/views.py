@@ -17,7 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from . import hesab, services
-from .models import Batch, Card, Order, Package, PaymentEvent, ProviderPayment, SiteConfig
+from .models import Batch, Card, ISP, Order, Package, PaymentEvent, ProviderPayment, SiteConfig
 from .services import ShopError
 
 log = logging.getLogger('shop')
@@ -34,16 +34,16 @@ def client_ip(request):
 def home(request, error='', form=None):
     services.expire_stale_orders()
     gateway_fee = SiteConfig.get().gateway_fee_percent
-    offers = list(Card.objects.filter(status=Card.AVAILABLE, package__is_active=True)
+    offers = list(Card.objects.filter(status=Card.AVAILABLE, package__is_active=True, isp__is_active=True)
                   .values('package_id', 'package__name', 'package__name_en', 'package__name_ps',
-                          'package__data_gb', 'isp', 'price_afn').annotate(left=Count('id'))
-                  .order_by('package__sort_order', 'package__data_gb', 'isp', 'price_afn'))
+                          'package__data_gb', 'isp_id', 'isp__name', 'price_afn').annotate(left=Count('id'))
+                  .order_by('package__sort_order', 'package__data_gb', 'isp__name', 'price_afn'))
     filtered_offers = []
     for offer in offers:
         fee = int((Decimal(offer['price_afn']) * gateway_fee / 100).quantize(Decimal('1')))
         if offer['price_afn'] - fee <= 0:
             continue
-        card = Card.objects.filter(package_id=offer['package_id'], isp=offer['isp'], price_afn=offer['price_afn'],
+        card = Card.objects.filter(package_id=offer['package_id'], isp_id=offer['isp_id'], price_afn=offer['price_afn'],
                                    cost_afn__lt=offer['price_afn'] - fee, status=Card.AVAILABLE)
         offer['left'] = card.count()
         offer['first_card'] = card.order_by('cost_afn', 'id').values_list('id', flat=True).first()
@@ -55,7 +55,7 @@ def home(request, error='', form=None):
     for offer in offers:
         offer['pkg'] = packages_by_id[offer['package_id']]
     packages = Package.objects.filter(pk__in={o['package_id'] for o in offers}, is_active=True)
-    isps = sorted({o['isp'] for o in offers}, key=str.casefold)
+    isps = sorted({(o['isp_id'], o['isp__name']) for o in offers}, key=lambda x: x[1].casefold())
     return render(request, 'shop/home.html', {'offers': offers, 'packages': packages, 'isps': isps,
                                                'error': error, 'form': form or {}})
 
@@ -76,7 +76,7 @@ def order_create(request):
 
 
 def order_detail(request, code):
-    order = get_object_or_404(Order.objects.select_related('package'), code=code)
+    order = get_object_or_404(Order.objects.select_related('package', 'isp'), code=code)
     card = order.card if order.status == Order.PAID else None
     return render(request, 'shop/order.html', {'order': order, 'card': card, 'result': request.GET.get('result', ''),
                                                'remaining': max(0, int((order.expires_at - timezone.now()).total_seconds()))})
@@ -185,13 +185,13 @@ def dashboard(request):
     cfg = SiteConfig.get()
     counts = dict(Card.objects.filter(status=Card.AVAILABLE).values_list('package_id').annotate(n=Count('id')))
     stock = [{'p': p, 'left': counts.get(p.id, 0), 'low': counts.get(p.id, 0) <= cfg.low_stock} for p in Package.objects.filter(is_active=True)]
-    owed_total = Order.objects.filter(status=Order.PAID).aggregate(s=Sum('cost_afn'))['s'] or 0
+    owed_total = Card.objects.aggregate(s=Sum('cost_afn'))['s'] or 0
     paid_to = ProviderPayment.objects.aggregate(s=Sum('amount_afn'))['s'] or 0
     ctx = {'today': _period(1), 'week': _period(7), 'month': _period(30), 'stock': stock,
            'attention': Order.objects.filter(status=Order.ATTENTION).count(),
            'pending': Order.objects.filter(status=Order.PENDING, expires_at__gt=timezone.now()).count(),
            'owed': owed_total - paid_to, 'owed_total': owed_total, 'paid_to': paid_to,
-           'recent': Order.objects.filter(status=Order.PAID).select_related('package')[:8],
+           'recent': Order.objects.filter(status=Order.PAID).select_related('package', 'isp')[:8],
            'mock': settings.HESAB_MODE == 'mock', 'mode': settings.HESAB_MODE}
     return render(request, 'shop/manage/dashboard.html', ctx)
 
@@ -200,7 +200,7 @@ def dashboard(request):
 def orders(request):
     st = request.GET.get('s', '')
     q = request.GET.get('q', '').strip()
-    qs = Order.objects.select_related('package')
+    qs = Order.objects.select_related('package', 'isp')
     if st in dict(Order.STATUS):
         qs = qs.filter(status=st)
     if q:
@@ -210,7 +210,7 @@ def orders(request):
 
 @staff_required
 def order_manage(request, pk):
-    order = get_object_or_404(Order.objects.select_related('package'), pk=pk)
+    order = get_object_or_404(Order.objects.select_related('package', 'isp'), pk=pk)
     if request.method == 'POST':
         act = request.POST.get('act')
         try:
@@ -239,11 +239,12 @@ def order_manage(request, pk):
 def stock(request):
     cfg = SiteConfig.get()
     grouped = {}
-    for pid, isp, price, cost, st, n in Card.objects.values_list('package_id', 'isp', 'price_afn', 'cost_afn', 'status').annotate(n=Count('id')):
-        grouped.setdefault((pid, isp, price, cost), {})[st] = n
+    for pid, isp_id, price, cost, st, n in Card.objects.values_list('package_id', 'isp_id', 'price_afn', 'cost_afn', 'status').annotate(n=Count('id')):
+        grouped.setdefault((pid, isp_id, price, cost), {})[st] = n
     packages_by_id = Package.objects.in_bulk({key[0] for key in grouped})
-    rows = [{'p': packages_by_id[pid], 'isp': isp, 'price': price, 'cost': cost, 'c': counts}
-            for (pid, isp, price, cost), counts in grouped.items()]
+    isps_by_id = ISP.objects.in_bulk({key[1] for key in grouped})
+    rows = [{'p': packages_by_id[pid], 'isp': isps_by_id[isp_id].name, 'price': price, 'cost': cost, 'c': counts}
+            for (pid, isp_id, price, cost), counts in grouped.items()]
     rows.sort(key=lambda r: (r['p'].sort_order, r['p'].data_gb, r['isp'].casefold(), r['price'], r['cost']))
     return render(request, 'shop/manage/stock.html', {'rows': rows, 'low': cfg.low_stock, 'batches': Batch.objects.annotate(n=Count('cards'))[:15]})
 
@@ -251,11 +252,12 @@ def stock(request):
 @staff_required
 def import_cards(request):
     packages = Package.objects.all()
-    ctx = {'packages': packages, 'text': '', 'pkg': '', 'isp': '', 'price': '', 'cost': ''}
+    isps = ISP.objects.filter(is_active=True)
+    ctx = {'packages': packages, 'isps': isps, 'text': '', 'pkg': '', 'isp': '', 'price': '', 'cost': ''}
     if request.method == 'POST':
         text, pkg_id, label = request.POST.get('text', ''), request.POST.get('package', ''), request.POST.get('label', '').strip()
-        isp, raw_price, raw_cost = request.POST.get('isp', '').strip(), request.POST.get('price_afn', ''), request.POST.get('cost_afn', '')
-        ctx.update(text=text, pkg=pkg_id, label=label, isp=isp, price=raw_price, cost=raw_cost)
+        isp_id, raw_price, raw_cost = request.POST.get('isp', '').strip(), request.POST.get('price_afn', ''), request.POST.get('cost_afn', '')
+        ctx.update(text=text, pkg=pkg_id, label=label, isp=isp_id, price=raw_price, cost=raw_cost)
         try:
             package = packages.get(pk=pkg_id)
         except (Package.DoesNotExist, ValueError):
@@ -263,18 +265,19 @@ def import_cards(request):
             messages.error(request, 'Select a package.')
         if package:
             try:
+                isp = isps.get(pk=isp_id, is_active=True)
                 price, cost = int(services.digits(raw_price)), int(services.digits(raw_cost))
                 fee = int((Decimal(price) * SiteConfig.get().gateway_fee_percent / 100).quantize(Decimal('1')))
-                if (not isp or len(isp) > 80 or price < 1 or price > 2147483647
+                if (price < 1 or price > 2147483647
                         or cost < 0 or cost > 2147483647 or price - cost - fee <= 0):
                     raise ValueError
-            except ValueError:
-                messages.error(request, 'Enter the ISP and valid prices. Customer price must be higher than your cost plus the estimated HesabPay fee, so each sale earns money.')
+            except (ValueError, ISP.DoesNotExist):
+                messages.error(request, 'Select an active ISP and enter valid prices. Customer price must be higher than your cost plus the estimated HesabPay fee, so each sale earns money.')
                 return render(request, 'shop/manage/import.html', ctx)
             if request.POST.get('act') == 'import':
                 try:
                     n, pv = services.import_cards(package, text, label or 'Import %s' % timezone.localdate(), isp, price, cost)
-                    messages.success(request, '%d cards added for %s · %s.' % (n, isp, package.name_en or package.name))
+                    messages.success(request, '%d cards added for %s · %s.' % (n, isp.name, package.name_en or package.name))
                     return redirect('manage_stock')
                 except ShopError as e:
                     messages.error(request, str(e))
@@ -340,18 +343,81 @@ def manage_settings(request):
 
 @staff_required
 def provider_payments(request):
+    return redirect('manage_isps')
+
+
+def _isp_summary(isp):
+    stock = isp.cards.aggregate(count=Count('id'), cost=Sum('cost_afn'))
+    sales = isp.orders.filter(status=Order.PAID).aggregate(count=Count('id'), revenue=Sum('price_afn'), cost=Sum('cost_afn'))
+    paid = isp.payments.aggregate(total=Sum('amount_afn'))['total'] or 0
+    return {
+        'stock_count': stock['count'] or 0,
+        'available': isp.cards.filter(status=Card.AVAILABLE).count(),
+        'purchase_total': stock['cost'] or 0,
+        'sold_count': sales['count'] or 0,
+        'sales_total': sales['revenue'] or 0,
+        'sold_cost': sales['cost'] or 0,
+        'paid_total': paid,
+        'owed': (stock['cost'] or 0) - paid,
+    }
+
+
+@staff_required
+def manage_isps(request):
+    selected = None
+    values = None
+    isp_id = request.GET.get('edit') or request.POST.get('isp_id')
+    if isp_id:
+        try:
+            selected = ISP.objects.filter(pk=int(isp_id)).first()
+        except (TypeError, ValueError):
+            pass
+    if request.method == 'POST' and request.POST.get('action') == 'isp':
+        name = request.POST.get('name', '').strip()
+        contact_name = request.POST.get('contact_name', '').strip()
+        phone = request.POST.get('phone', '').strip()
+        notes = request.POST.get('notes', '').strip()
+        values = {'name': name, 'contact_name': contact_name, 'phone': phone,
+                  'notes': notes, 'is_active': request.POST.get('is_active') == 'on'}
+        if not name or len(name) > 80 or len(contact_name) > 100 or len(phone) > 30 or len(notes) > 250:
+            messages.error(request, 'Enter an ISP name and valid contact details.')
+        elif ISP.objects.filter(name__iexact=name).exclude(pk=selected.pk if selected else None).exists():
+            messages.error(request, 'An ISP with that name already exists.')
+        else:
+            isp = selected or ISP()
+            isp.name, isp.contact_name, isp.phone, isp.notes = name, contact_name, phone, notes
+            isp.is_active = request.POST.get('is_active') == 'on'
+            isp.save()
+            messages.success(request, 'ISP saved.')
+            return redirect('manage_isps')
+    rows = []
+    for isp in ISP.objects.all():
+        rows.append({'isp': isp, **_isp_summary(isp)})
+    return render(request, 'shop/manage/isps.html', {'rows': rows, 'selected': selected, 'values': values})
+
+
+@staff_required
+def isp_detail(request, pk):
+    isp = get_object_or_404(ISP, pk=pk)
     if request.method == 'POST':
         try:
             amount = int(services.digits(request.POST.get('amount', '')))
-            if amount < 1:
+            if amount < 1 or amount > 2147483647:
                 raise ValueError
         except ValueError:
-            messages.error(request, 'Enter a valid amount.')
+            messages.error(request, 'Enter a valid payment amount.')
         else:
-            ProviderPayment.objects.create(amount_afn=amount, method=request.POST.get('method', 'Cash')[:30], note=request.POST.get('note', '')[:200])
-            messages.success(request, 'Payment recorded.')
-        return redirect('manage_payments')
-    owed_total = Order.objects.filter(status=Order.PAID).aggregate(s=Sum('cost_afn'))['s'] or 0
-    paid_to = ProviderPayment.objects.aggregate(s=Sum('amount_afn'))['s'] or 0
-    return render(request, 'shop/manage/payments.html', {'rows': ProviderPayment.objects.all()[:50], 'owed_total': owed_total,
-                                                         'paid_to': paid_to, 'owed': owed_total - paid_to})
+            ProviderPayment.objects.create(isp=isp, amount_afn=amount,
+                                            method=request.POST.get('method', 'Cash')[:30],
+                                            note=request.POST.get('note', '').strip()[:200])
+            messages.success(request, 'Payment to %s recorded.' % isp.name)
+        return redirect('manage_isp_detail', pk=pk)
+    summary = _isp_summary(isp)
+    package_sales = (isp.orders.filter(status=Order.PAID)
+                     .values('package__name', 'package__name_en', 'package__name_ps', 'package__data_gb')
+                     .annotate(count=Count('id'), revenue=Sum('price_afn'), cost=Sum('cost_afn'))
+                     .order_by('package__data_gb'))
+    return render(request, 'shop/manage/isp_detail.html', {
+        'isp': isp, 'summary': summary, 'package_sales': package_sales,
+        'payments': isp.payments.all()[:100],
+    })

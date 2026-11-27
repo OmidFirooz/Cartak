@@ -20,7 +20,7 @@
     <div class="bar {% if x.left == 0 %}zero{% elif x.low %}low{% endif %}"><i style="width:{% widthratio x.left 50 100 %}%"></i></div></div>
 {% empty %}<p class="small">No packages yet. Add one under Packages &amp; prices.</p>{% endfor %}</div>
 <h3>Recent sales</h3>
-<div class="card tr"><table><tr><th>Order</th><th>Package</th><th>Phone</th><th>Time</th></tr>
-{% for o in recent %}<tr><td><a href="{% url 'manage_order' o.pk %}">{{ o.number|number_lang:'en' }}</a></td><td>{{ o.package.name_en|default:o.package.name }}</td><td class="mono">{{ o.phone }}</td><td>{{ o.paid_at|date:'Y-m-d H:i' }}</td></tr>
-{% empty %}<tr><td colspan="4" class="small">No sales recorded yet.</td></tr>{% endfor %}</table></div>
+<div class="card tr"><table><tr><th>Order</th><th>ISP</th><th>Package</th><th>Phone</th><th>Time</th></tr>
+{% for o in recent %}<tr><td><a href="{% url 'manage_order' o.pk %}">{{ o.number|number_lang:'en' }}</a></td><td>{{ o.isp.name }}</td><td>{{ o.package.name_en|default:o.package.name }}</td><td class="mono">{{ o.phone }}</td><td>{{ o.paid_at|date:'Y-m-d H:i' }}</td></tr>
+{% empty %}<tr><td colspan="5" class="small">No sales recorded yet.</td></tr>{% endfor %}</table></div>
 {% endblock %}

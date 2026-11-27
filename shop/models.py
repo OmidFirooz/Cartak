@@ -76,6 +76,23 @@ class Package(models.Model):
         return self.cards.filter(status=Card.AVAILABLE).count()
 
 
+class ISP(models.Model):
+    name = models.CharField('نام شرکت مخابراتی', max_length=80, unique=True)
+    contact_name = models.CharField('نام مسئول ارتباط', max_length=100, blank=True)
+    phone = models.CharField('شماره تماس', max_length=30, blank=True)
+    notes = models.CharField('یادداشت', max_length=250, blank=True)
+    is_active = models.BooleanField('فعال', default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'شرکت مخابراتی'
+        verbose_name_plural = 'شرکت‌های مخابراتی'
+
+    def __str__(self):
+        return self.name
+
+
 class Batch(models.Model):
     label = models.CharField('نام دسته', max_length=80)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -94,7 +111,7 @@ class Card(models.Model):
     AVAILABLE, RESERVED, SOLD, BAD = 'available', 'reserved', 'sold', 'bad'
     STATUS = [(AVAILABLE, 'موجود'), (RESERVED, 'رزرو'), (SOLD, 'فروخته'), (BAD, 'خراب')]
     package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name='cards', verbose_name='بسته')
-    isp = models.CharField('شرکت مخابراتی', max_length=80, default='Other / Unknown', db_index=True)
+    isp = models.ForeignKey(ISP, on_delete=models.PROTECT, related_name='cards', verbose_name='شرکت مخابراتی')
     price_afn = models.PositiveIntegerField('قیمت فروش کارت (افغانی)', default=0)
     cost_afn = models.PositiveIntegerField('قیمت خرید کارت (افغانی)', default=0)
     batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name='cards', verbose_name='دسته')
@@ -140,7 +157,7 @@ class Order(models.Model):
               (FAILED, 'ناموفق'), (ATTENTION, 'نیاز به بررسی')]
     code = models.CharField(max_length=40, unique=True, default=new_code, editable=False)
     package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name='orders', verbose_name='بسته')
-    isp = models.CharField('شرکت مخابراتی', max_length=80, default='Other / Unknown')
+    isp = models.ForeignKey(ISP, on_delete=models.PROTECT, related_name='orders', verbose_name='شرکت مخابراتی')
     phone = models.CharField('موبایل', max_length=12)
     price_afn = models.PositiveIntegerField('قیمت')           # قیمت لحظهٔ سفارش
     cost_afn = models.PositiveIntegerField('قیمت خرید')
@@ -190,6 +207,7 @@ class PaymentEvent(models.Model):
 
 
 class ProviderPayment(models.Model):
+    isp = models.ForeignKey(ISP, on_delete=models.PROTECT, related_name='payments', verbose_name='شرکت مخابراتی')
     date = models.DateField('تاریخ', default=timezone.localdate)
     amount_afn = models.PositiveIntegerField('مبلغ')
     method = models.CharField('روش', max_length=30, default='نقدی')

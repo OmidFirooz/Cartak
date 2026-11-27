@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from shop.models import Card, Package, SiteConfig
+from shop.models import Card, ISP, Package, SiteConfig
 
 DEFAULTS = [  # Dari name, English name, Pashto name, GB
     ('۱ گیگابایت', '1 GB', '۱ ګیګابایټ', 1),
@@ -41,9 +41,10 @@ class Command(BaseCommand):
             if missing:
                 p.save(update_fields=missing)
             if o['demo']:
+                isp, _ = ISP.objects.get_or_create(name='Demo ISP')
                 u = 50000 + g * 100
                 for k in range(8):
                     if not Card.objects.filter(username=str(u + k)).exists():
-                        c = Card(package=p, username=str(u + k), isp='Demo ISP', price_afn=1, cost_afn=0)
+                        c = Card(package=p, username=str(u + k), isp=isp, price_afn=1, cost_afn=0)
                         c.password = str(70000 + k * 13 + g); c.save()
         self.stdout.write('بسته‌ها آماده است.')

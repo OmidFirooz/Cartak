@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Batch, Card, Order, Package, PaymentEvent, ProviderPayment, SiteConfig
+from .models import Batch, Card, ISP, Order, Package, PaymentEvent, ProviderPayment, SiteConfig
 
 admin.site.site_header = 'CartYar administration'
 
@@ -16,9 +16,10 @@ class PackageAdmin(admin.ModelAdmin):
 class CardAdmin(admin.ModelAdmin):
     list_display = ('username', 'isp', 'package', 'price_afn', 'cost_afn', 'status', 'batch', 'sold_at')
     list_filter = ('status', 'isp', 'package', 'batch')
-    search_fields = ('username',)
+    search_fields = ('username', 'isp__name')
     exclude = ('password_enc',)
     readonly_fields = ('order', 'sold_at')
+    list_editable = ('isp', 'price_afn', 'cost_afn')
 
 
 @admin.register(Order)
@@ -42,5 +43,9 @@ class PaymentEventAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Batch)
-admin.site.register(ProviderPayment)
+admin.site.register(ISP)
+@admin.register(ProviderPayment)
+class ProviderPaymentAdmin(admin.ModelAdmin):
+    list_display = ('date', 'isp', 'amount_afn', 'method', 'note')
+    list_filter = ('isp', 'method', 'date')
 admin.site.register(SiteConfig)
