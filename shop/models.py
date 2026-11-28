@@ -18,7 +18,7 @@ def fernet():
 
 class SiteConfig(models.Model):
     """تنظیمات سایت (فقط یک ردیف)."""
-    shop_name = models.CharField('نام فروشگاه', max_length=60, default='کارت‌یار')
+    shop_name = models.CharField('نام فروشگاه', max_length=60, default='کارتک')
     shop_name_en = models.CharField(max_length=60, blank=True)
     shop_name_ps = models.CharField(max_length=60, blank=True)
     whatsapp = models.CharField('شمارهٔ واتساپ پشتیبانی', max_length=20, blank=True, help_text='مثلاً 0791234567')

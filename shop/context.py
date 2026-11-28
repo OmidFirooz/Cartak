@@ -17,6 +17,6 @@ def site(request):
     return {'cfg': cfg, 'ADMIN_PATH': settings.ADMIN_PATH,
             'ui_lang': lang, 'text_dir': 'ltr' if lang == 'en' else 'rtl',
             'is_management': is_management,
-            'shop_name': ('CartYar' if is_management and not cfg.shop_name_en else localized('shop_name', lang)),
+            'shop_name': ('Cartak' if is_management and not cfg.shop_name_en else localized('shop_name', lang)),
             'shop_support_text': localized('support_text', lang),
             'shop_notice': localized('notice', lang)}

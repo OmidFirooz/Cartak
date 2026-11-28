@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from .models import Batch, Card, ISP, Order, Package, PaymentEvent, ProviderPayment, SiteConfig
 
-admin.site.site_header = 'CartYar administration'
+admin.site.site_header = 'Cartak administration'
 
 
 @admin.register(Package)

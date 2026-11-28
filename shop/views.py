@@ -24,6 +24,16 @@ log = logging.getLogger('shop')
 staff_required = user_passes_test(lambda u: u.is_active and u.is_staff, login_url='/manage/login/')
 
 
+def service_worker(request):
+    response = HttpResponse(
+        "self.addEventListener('install',function(event){event.waitUntil(self.skipWaiting())});"
+        "self.addEventListener('activate',function(event){event.waitUntil(self.clients.claim())});",
+        content_type='application/javascript; charset=utf-8')
+    response['Service-Worker-Allowed'] = '/'
+    response['Cache-Control'] = 'no-cache'
+    return response
+
+
 def client_ip(request):
     # پشت Caddy/Nginx: X-Forwarded-For را فقط پروکسی خودمان می‌گذارد.
     xff = request.META.get('HTTP_X_FORWARDED_FOR')

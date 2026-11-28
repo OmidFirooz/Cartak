@@ -4,6 +4,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path('service-worker.js', views.service_worker, name='service_worker'),
     path('', views.home, name='home'),
     path('language/', views.set_language, name='set_language'),
     path('order/', views.order_create, name='order_create'),

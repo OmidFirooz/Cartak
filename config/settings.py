@@ -75,10 +75,33 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = 'config.wsgi.application'
 
-DATABASES = {'default': {
-    'ENGINE': 'django.db.backends.sqlite3', 'NAME': env('DB_PATH', str(BASE_DIR / 'db.sqlite3')),
-    'OPTIONS': {'timeout': 20, 'init_command': 'PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;'},
-}}
+_TIDB_HOST = env('TIDB_HOST', '').strip()
+if _TIDB_HOST:
+    _tidb_options = {'charset': 'utf8mb4', 'connect_timeout': 10, 'ssl_mode': env('TIDB_SSL_MODE', 'REQUIRED')}
+    _tidb_ca = env('TIDB_CA_PATH', '').strip()
+    if _tidb_ca:
+        _tidb_options['ssl_mode'] = 'VERIFY_IDENTITY'
+        _tidb_options['ssl'] = {'ca': _tidb_ca}
+    DATABASES = {'default': {
+        'ENGINE': 'django_tidb',
+        'NAME': env('TIDB_DB_NAME', ''),
+        'USER': env('TIDB_USER', ''),
+        'PASSWORD': env('TIDB_PASSWORD', ''),
+        'HOST': _TIDB_HOST,
+        'PORT': env('TIDB_PORT', '4000'),
+        'CONN_MAX_AGE': 0,
+        'CONN_HEALTH_CHECKS': True,
+        'OPTIONS': _tidb_options,
+    }}
+    if not all(DATABASES['default'][key] for key in ('NAME', 'USER', 'PASSWORD')):
+        raise RuntimeError('TIDB_DB_NAME, TIDB_USER, and TIDB_PASSWORD are required when TIDB_HOST is set.')
+elif not DEBUG and _RENDER_HOST:
+    raise RuntimeError('Configure the persistent TiDB connection (TIDB_HOST, TIDB_DB_NAME, TIDB_USER, TIDB_PASSWORD) before starting Cartak on Render.')
+else:
+    DATABASES = {'default': {
+        'ENGINE': 'django.db.backends.sqlite3', 'NAME': env('DB_PATH', str(BASE_DIR / 'db.sqlite3')),
+        'OPTIONS': {'timeout': 20, 'init_command': 'PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;'},
+    }}
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_PASSWORD_VALIDATORS = [

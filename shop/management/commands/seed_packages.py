@@ -20,10 +20,12 @@ class Command(BaseCommand):
     def handle(self, *a, **o):
         config = SiteConfig.get()
         config_changed = False
-        if not config.shop_name_en:
-            config.shop_name_en = 'CartYar'; config_changed = True
-        if not config.shop_name_ps:
-            config.shop_name_ps = 'کارټ‌یار'; config_changed = True
+        if config.shop_name == 'کارت‌یار':
+            config.shop_name = 'کارتک'; config_changed = True
+        if not config.shop_name_en or config.shop_name_en == 'CartYar':
+            config.shop_name_en = 'Cartak'; config_changed = True
+        if not config.shop_name_ps or config.shop_name_ps == 'کارټ‌یار':
+            config.shop_name_ps = 'کارتک'; config_changed = True
         if not config.support_text_en:
             config.support_text_en = 'Contact us if you need help.'; config_changed = True
         if not config.support_text_ps:
