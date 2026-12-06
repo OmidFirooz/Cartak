@@ -1,8 +1,12 @@
 from django.contrib import admin
+from django.contrib.auth.models import Group
 
-from .models import Batch, Card, ISP, Order, Package, PaymentEvent, ProviderPayment, SiteConfig
+from .models import Card, ISP, Order, Package
 
 admin.site.site_header = 'Cartak administration'
+admin.site.site_title = 'Cartak'
+admin.site.index_title = 'Inventory and sales'
+admin.site.unregister(Group)
 
 
 @admin.register(Package)
@@ -18,8 +22,12 @@ class CardAdmin(admin.ModelAdmin):
     list_filter = ('status', 'isp', 'package', 'batch')
     search_fields = ('username', 'isp__name')
     exclude = ('password_enc',)
-    readonly_fields = ('order', 'sold_at')
+    readonly_fields = ('password_display', 'order', 'sold_at')
     list_editable = ('isp', 'price_afn', 'cost_afn')
+
+    @admin.display(description='Card password (staff only)')
+    def password_display(self, obj):
+        return obj.password or '(not available; check FIELD_KEY)'
 
 
 @admin.register(Order)
@@ -33,19 +41,4 @@ class OrderAdmin(admin.ModelAdmin):
         return False
 
 
-@admin.register(PaymentEvent)
-class PaymentEventAdmin(admin.ModelAdmin):
-    list_display = ('received_at', 'transaction_id', 'verified', 'outcome', 'order')
-    readonly_fields = [f.name for f in PaymentEvent._meta.fields]
-
-    def has_add_permission(self, request):
-        return False
-
-
-admin.site.register(Batch)
 admin.site.register(ISP)
-@admin.register(ProviderPayment)
-class ProviderPaymentAdmin(admin.ModelAdmin):
-    list_display = ('date', 'isp', 'amount_afn', 'method', 'note')
-    list_filter = ('isp', 'method', 'date')
-admin.site.register(SiteConfig)

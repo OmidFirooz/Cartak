@@ -1,0 +1,114 @@
+{% extends 'shop/base.html' %}{% load fa ui static %}
+{% block wrapcls %}home-wrap{% endblock %}
+{% block title %}{{ shop_name }}{% endblock %}
+{% block sub %}{% endblock %}
+{% block top_navigation %}<nav class="site-nav" aria-label="{% if ui_lang == 'en' %}Main navigation{% elif ui_lang == 'ps' %}اصلي لارښود{% else %}راهنمای اصلی{% endif %}">
+  <a href="#shop">{% if ui_lang == 'en' %}Packages{% elif ui_lang == 'ps' %}بستې{% else %}بسته‌ها{% endif %}</a>
+  <a href="#how-it-works">{% if ui_lang == 'en' %}How it works{% elif ui_lang == 'ps' %}څنګه کار کوي{% else %}روش خرید{% endif %}</a>
+  <a href="#payment-help">{% if ui_lang == 'en' %}Help{% elif ui_lang == 'ps' %}مرسته{% else %}راهنما{% endif %}</a>
+</nav>{% endblock %}
+{% block body %}
+<main class="landing">
+  <section class="hero home-hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <span class="hero-kicker"><i></i>Cartak</span>
+      {% if ui_lang == 'en' %}
+        <h2 id="hero-title">Internet packages, ready when you are.</h2>
+        <p>Choose your provider and data package, pay securely, and get your card online.</p>
+        <a class="hero-cta" href="#shop">Browse available packages <span aria-hidden="true">↓</span></a>
+      {% elif ui_lang == 'ps' %}
+        <h2 id="hero-title">د انټرنېټ بسته، ستاسو لپاره چمتو ده</h2>
+        <p>شرکت او بسته وټاکئ، په خوندي ډول پیسې ورکړئ او کارت مو آنلاین ترلاسه کړئ.</p>
+        <a class="hero-cta" href="#shop">موجودې بستې وګورئ <span aria-hidden="true">↓</span></a>
+      {% else %}
+        <h2 id="hero-title">بستهٔ انترنت، آماده برای شما</h2>
+        <p>شرکت و بسته را انتخاب کنید، امن پرداخت کنید و کارت‌تان را آنلاین بگیرید.</p>
+        <a class="hero-cta" href="#shop">دیدن بسته‌های موجود <span aria-hidden="true">↓</span></a>
+      {% endif %}
+      <div class="steps" id="how-it-works" aria-label="{% if ui_lang == 'en' %}Three quick steps{% elif ui_lang == 'ps' %}درې اسانه ګامونه{% else %}سه مرحلهٔ ساده{% endif %}">
+        {% if ui_lang == 'en' %}<span><b>01</b>Choose a package</span><span><b>02</b>Pay securely</span><span><b>03</b>Get your card</span>
+        {% elif ui_lang == 'ps' %}<span><b>۰۱</b>بسته وټاکئ</span><span><b>۰۲</b>خوندي تادیه</span><span><b>۰۳</b>کارت ترلاسه کړئ</span>
+        {% else %}<span><b>۰۱</b>انتخاب بسته</span><span><b>۰۲</b>پرداخت امن</span><span><b>۰۳</b>دریافت کارت</span>{% endif %}
+      </div>
+    </div>
+    <div class="hero-art"><img src="{% static 'shop/img/cartak-hero.jpg' %}" width="1280" height="732" alt="{% if ui_lang == 'en' %}Afghan customers using mobile internet, connected by a flowing ribbon{% elif ui_lang == 'ps' %}افغان پېرودونکي د موبایل انټرنېټ کاروي او د رنګینو پټو له لارې نښلول شوي دي{% else %}مشتریان افغان در حال استفاده از انترنت موبایل، در مسیر یک نوار پیوسته{% endif %}" fetchpriority="high">
+      <div class="hero-float-card" aria-hidden="true"><img src="{% static 'shop/icons/cartak-mark.svg' %}" alt=""><span class="float-label">{% if ui_lang == 'en' %}CARTAK · DIGITAL PASS{% elif ui_lang == 'ps' %}کارتک · ډیجیټلي کارت{% else %}کارتک · کارت دیجیتال{% endif %}</span><b>{% if ui_lang == 'en' %}Ready to connect{% elif ui_lang == 'ps' %}نښلېدو ته چمتو{% else %}آمادهٔ اتصال{% endif %}</b><i>↗</i></div>
+    </div>
+  </section>
+
+  {% if shop_notice %}<div class="notice">{{ shop_notice }}</div>{% endif %}
+  {% if error %}<div class="err">{{ error|t:ui_lang }}</div>{% endif %}
+
+  <form id="shop" class="shop-panel" method="post" action="{% url 'order_create' %}" autocomplete="off">
+    {% csrf_token %}
+    <div class="shop-heading">
+      <div><span class="section-kicker">{% if ui_lang == 'en' %}YOUR CONNECTION STARTS HERE{% elif ui_lang == 'ps' %}ستاسو د نښلېدو پیل{% else %}شروع اتصال شما{% endif %}</span>
+        <h3>{% if ui_lang == 'en' %}Choose your internet package{% elif ui_lang == 'ps' %}خپله بسته وټاکئ{% else %}بستهٔ انترنت خود را انتخاب کنید{% endif %}</h3>
+      </div>
+      <span class="secure-pill"><span aria-hidden="true">✓</span>{% if ui_lang == 'en' %}Secure checkout{% elif ui_lang == 'ps' %}تادیهٔ خوندي{% else %}پرداخت امن{% endif %}</span>
+    </div>
+    <div class="form-grid filter-grid">
+      <label class="field"><span>{{ 'فیلتر بسته'|t:ui_lang }}</span><select class="input" id="package-filter"><option value="">{{ 'همه بسته‌ها'|t:ui_lang }}</option>{% for p in packages %}<option value="{{ p.id }}">{{ p|package_name:ui_lang }} · {{ p.data_gb|size_lang:ui_lang }} GB</option>{% endfor %}</select></label>
+      <label class="field"><span>{{ 'فیلتر شرکت مخابراتی'|t:ui_lang }}</span><select class="input" id="isp-filter"><option value="">{{ 'همه شرکت‌ها'|t:ui_lang }}</option>{% for isp in isps %}<option value="{{ isp.0 }}">{{ isp.1 }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="pk">
+    {% for x in offers %}
+      <label class="offer-card" data-package="{{ x.package_id }}" data-isp="{{ x.isp_id }}"><input type="radio" name="offer" value="{{ x.first_card }}" {% if form.offer == x.first_card|stringformat:'s' %}checked{% endif %} required>
+        <span class="b"><span class="offer-top"><strong>{{ x.package__data_gb|size_lang:ui_lang }} <small>{{ 'گیگ'|t:ui_lang }}</small></strong><span class="offer-arrow" aria-hidden="true">↗</span></span>
+          <span class="plan-name">{{ x.pkg|package_name:ui_lang }}</span>
+          <span class="offer-isp"><i></i>{{ x.isp__name }}</span>
+          <span class="pr">{{ x.price_afn|money_lang:ui_lang }} <small>{{ 'افغانی'|t:ui_lang }}</small></span>
+          <em>{{ 'تعداد موجود:'|t:ui_lang }} {{ x.left|number_lang:ui_lang }}</em>
+        </span></label>
+    {% empty %}<div class="empty-offers"><span aria-hidden="true">⌁</span><p>{{ 'فعلاً بسته‌ای برای فروش نیست.'|t:ui_lang }}</p></div>{% endfor %}
+    </div>
+    <div class="checkout-fields">
+      <label class="field"><span>{{ 'شمارهٔ موبایل شما (برای پیگیری)'|t:ui_lang }}</span><input class="input" name="phone" type="tel" inputmode="numeric" placeholder="0791234567" value="{{ form.phone }}" required maxlength="16"></label>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn checkout-btn" type="submit">{% if ui_lang == 'en' %}Continue to HesabPay{% elif ui_lang == 'ps' %}حساب‌پې ته دوام ورکړئ{% else %}ادامه به حساب‌پی{% endif %}<span aria-hidden="true">→</span></button>
+      <p class="checkout-note">{% if ui_lang == 'en' %}Payment is completed on HesabPay’s secure page. Cartak never sees your account details.{% elif ui_lang == 'ps' %}تادیه د حساب‌پې په خوندي پاڼه کې کېږي. Cartak ستاسو د حساب معلومات نه ویني.{% else %}پرداخت در صفحهٔ امن حساب‌پی انجام می‌شود. Cartak معلومات حساب شما را نمی‌بیند.{% endif %}</p>
+    </div>
+  </form>
+
+  <div class="trust-strip" aria-label="{% if ui_lang == 'en' %}Cartak benefits{% elif ui_lang == 'ps' %}د کارتک اسانتیاوې{% else %}مزیت‌های کارتک{% endif %}">
+    {% if ui_lang == 'en' %}<span><b aria-hidden="true">✓</b>Secure payment</span><span><b aria-hidden="true">↗</b>Instant digital delivery</span><span><b aria-hidden="true">⌕</b>Local support</span>
+    {% elif ui_lang == 'ps' %}<span><b aria-hidden="true">✓</b>خوندي تادیه</span><span><b aria-hidden="true">↗</b>سمدستي ډیجیټلي سپارل</span><span><b aria-hidden="true">⌕</b>سیمه‌ییزه مرسته</span>
+    {% else %}<span><b aria-hidden="true">✓</b>پرداخت امن</span><span><b aria-hidden="true">↗</b>تحویل فوری دیجیتال</span><span><b aria-hidden="true">⌕</b>پشتیبانی محلی</span>{% endif %}
+  </div>
+
+  <section class="faq-section" id="payment-help" aria-labelledby="faq-title">
+    <div class="faq-heading"><span class="section-kicker">{% if ui_lang == 'en' %}HELP &amp; PAYMENT{% elif ui_lang == 'ps' %}مرسته او تادیه{% else %}راهنما و پرداخت{% endif %}</span>
+      <h2 id="faq-title">{% if ui_lang == 'en' %}Frequently asked questions{% elif ui_lang == 'ps' %}ډېرې پوښتل شوې پوښتنې{% else %}پرسش‌های رایج{% endif %}</h2>
+      <p>{% if ui_lang == 'en' %}Tap a question to see the answer.{% elif ui_lang == 'ps' %}د ځواب لیدلو لپاره پر پوښتنه کلیک وکړئ.{% else %}برای دیدن پاسخ، روی پرسش بزنید.{% endif %}</p>
+    </div>
+    <div class="faq-list">
+      {% if ui_lang == 'en' %}
+      <details class="faq-item"><summary>How do I buy a card?</summary><div class="faq-answer"><ol><li>Choose a package and ISP, then enter your phone number.</li><li>Continue to HesabPay and complete the payment.</li><li>After payment is confirmed, return to Cartak to see your card on the order page.</li></ol></div></details>
+      <details class="faq-item"><summary>Which payment methods can I use?</summary><div class="faq-answer"><p>Use the methods HesabPay shows for your checkout. Depending on availability, these may include your HesabPay balance, bank or AfPay cards, and Visa or Mastercard. FMFB, Azizi, Pashtany and other options appear only if HesabPay offers them for that payment.</p></div></details>
+      <details class="faq-item"><summary>Don’t have a HesabPay account?</summary><div class="faq-answer"><p><a href="https://app.hesab.com/login" target="_blank" rel="noopener">Create a HesabPay account</a> or <a href="https://help.hesab.com/public/faqs" target="_blank" rel="noopener">read HesabPay’s sign-up help</a>.</p></div></details>
+      <details class="faq-item"><summary>Can I pay by direct bank transfer?</summary><div class="faq-answer"><p>Message us on WhatsApp before sending money. We’ll confirm stock and provide the current bank details. After the transfer, send your phone number and reference. We verify the deposit and send your card by WhatsApp; direct transfers are not confirmed automatically.</p></div></details>
+      <details class="faq-item"><summary>Where will I receive my card?</summary><div class="faq-answer"><p>For HesabPay orders, your card appears on the order page after payment confirmation. For direct transfers, we send it by WhatsApp after checking the deposit.</p></div></details>
+      <details class="faq-item"><summary>Need help?</summary><div class="faq-answer"><p><a href="tel:+93793708179">Call +93793708179</a> or <a href="https://wa.me/93793708179" target="_blank" rel="noopener">message us on WhatsApp</a>.</p></div></details>
+      {% elif ui_lang == 'ps' %}
+      <details class="faq-item"><summary>څنګه کارت واخلم؟</summary><div class="faq-answer"><ol><li>بسته او شرکت وټاکئ، بیا د موبایل شمېره ولیکئ.</li><li>حساب‌پې ته لاړ شئ او تادیه بشپړه کړئ.</li><li>د تادیې تر تایید وروسته Cartak ته راشئ؛ کارت به د فرمایش پر پاڼه ښکاره شي.</li></ol></div></details>
+      <details class="faq-item"><summary>په کومو لارو پیسې ورکولی شم؟</summary><div class="faq-answer"><p>هغه لارې وکاروئ چې حساب‌پې ستاسو د تادیې لپاره ښيي. د حساب‌پې بیلانس، بانکي یا AfPay کارتونه، او Visa یا Mastercard پکې راتللی شي. FMFB، عزیزي، پښتني او نور انتخابونه یوازې هغه وخت وي چې حساب‌پې یې وړاندې کړي.</p></div></details>
+      <details class="faq-item"><summary>د حساب‌پې حساب نه لرئ؟</summary><div class="faq-answer"><p><a href="https://app.hesab.com/login" target="_blank" rel="noopener">د حساب‌پې حساب جوړ کړئ</a> یا <a href="https://help.hesab.com/public/faqs" target="_blank" rel="noopener">د نوم‌لیکنې لارښود وګورئ</a>.</p></div></details>
+      <details class="faq-item"><summary>د بانک له لارې مستقیمې پیسې ورکولی شم؟</summary><div class="faq-answer"><p>تر پیسو لېږلو مخکې په واټس‌اپ پیغام راولېږئ. موږ به موجودي تایید او بانکي معلومات درکړو. له لېږد وروسته د موبایل شمېره او د پیسو لېږد شمېره راولېږئ. موږ به پیسې تایید او کارت به په واټس‌اپ درولېږو؛ مستقیم لېږدونه په اتومات ډول نه تاییدېږي.</p></div></details>
+      <details class="faq-item"><summary>کارت به چېرته ترلاسه کړم؟</summary><div class="faq-answer"><p>د حساب‌پې په فرمایش کې کارت د تادیې له تایید وروسته د فرمایش پر پاڼه ښکاري. د مستقیم بانکي لېږد کارت په واټس‌اپ درلېږو.</p></div></details>
+      <details class="faq-item"><summary>مرستې ته اړتیا لرئ؟</summary><div class="faq-answer"><p><a href="tel:+93793708179">+93793708179 ته زنګ ووهئ</a> یا <a href="https://wa.me/93793708179" target="_blank" rel="noopener">په واټس‌اپ پیغام راولېږئ</a>.</p></div></details>
+      {% else %}
+      <details class="faq-item"><summary>چطور کارت بخرم؟</summary><div class="faq-answer"><ol><li>بسته و شرکت مخابراتی را انتخاب کنید و شمارهٔ موبایل‌تان را بنویسید.</li><li>به حساب‌پی بروید و پرداخت را تکمیل کنید.</li><li>پس از تأیید پرداخت به Cartak برگردید؛ کارت در صفحهٔ سفارش نمایش داده می‌شود.</li></ol></div></details>
+      <details class="faq-item"><summary>با کدام روش‌ها می‌توانم پرداخت کنم؟</summary><div class="faq-answer"><p>از روش‌هایی استفاده کنید که حساب‌پی برای پرداخت شما نشان می‌دهد. بسته به دسترس‌بودن، ممکن است موجودی حساب‌پی، کارت بانکی یا AfPay، و Visa یا Mastercard باشد. FMFB، عزیزی، پشتنی و گزینه‌های دیگر فقط وقتی نمایش داده می‌شوند که حساب‌پی آن‌ها را ارائه کند.</p></div></details>
+      <details class="faq-item"><summary>حساب حساب‌پی ندارید؟</summary><div class="faq-answer"><p><a href="https://app.hesab.com/login" target="_blank" rel="noopener">حساب حساب‌پی بسازید</a> یا <a href="https://help.hesab.com/public/faqs" target="_blank" rel="noopener">راهنمای ثبت‌نام را بخوانید</a>.</p></div></details>
+      <details class="faq-item"><summary>می‌توانم از بانک مستقیم پول بفرستم؟</summary><div class="faq-answer"><p>پیش از فرستادن پول، در واتس‌اپ پیام بدهید تا موجودی را تأیید و معلومات بانکی فعلی را بفرستیم. پس از انتقال، شمارهٔ موبایل و شمارهٔ پیگیری را ارسال کنید. واریزی را بررسی می‌کنیم و کارت را در واتس‌اپ می‌فرستیم؛ انتقال مستقیم به‌صورت خودکار تأیید نمی‌شود.</p></div></details>
+      <details class="faq-item"><summary>کارت را کجا دریافت می‌کنم؟</summary><div class="faq-answer"><p>در سفارش حساب‌پی، پس از تأیید پرداخت کارت در صفحهٔ سفارش نمایش داده می‌شود. در انتقال مستقیم، کارت را پس از بررسی واریزی در واتس‌اپ می‌فرستیم.</p></div></details>
+      <details class="faq-item"><summary>کمک لازم دارید؟</summary><div class="faq-answer"><p><a href="tel:+93793708179">با +93793708179 تماس بگیرید</a> یا <a href="https://wa.me/93793708179" target="_blank" rel="noopener">در واتس‌اپ پیام بدهید</a>.</p></div></details>
+      {% endif %}
+    </div>
+  </section>
+  <div class="foot">{{ shop_support_text }}{% if cfg.whatsapp %}<br><a href="https://wa.me/93{{ cfg.whatsapp|slice:'1:' }}" rel="noopener">{{ 'واتساپ پشتیبانی:'|t:ui_lang }} <span class="mono">{{ cfg.whatsapp }}</span></a>{% endif %}</div>
+</main>
+{% endblock %}
+{% block js %}<script>
+(function(){var p=document.getElementById('package-filter'),i=document.getElementById('isp-filter');if(!p||!i)return;function filter(){document.querySelectorAll('.offer-card').forEach(function(c){var show=(!p.value||c.dataset.package===p.value)&&(!i.value||c.dataset.isp===i.value);c.hidden=!show;var r=c.querySelector('input');if(r){r.disabled=!show;if(!show)r.checked=false}})}p.addEventListener('change',filter);i.addEventListener('change',filter);filter()})();
+</script>{% endblock %}

@@ -1,0 +1,63 @@
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block title %}{{ 'شمارهٔ سفارش'|t:ui_lang }} {{ order.number|number_lang:ui_lang }} · {{ shop_name }}{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block sub %}{{ 'شمارهٔ سفارش'|t:ui_lang }} {{ order.number|number_lang:ui_lang }}{% endblock %}
+{% block body %}
+{% if order.status == 'paid' and card %}
+  <div class="big">✅</div>
+  <h3 style="text-align:center;margin:0 0 4px">{{ 'پرداخت تأیید شد'|t:ui_lang }}</h3>
+  <p class="small" style="text-align:center;margin:0 0 6px">{{ 'کارت شما آماده است. این صفحه را ذخیره کنید یا اطلاعات را جایی بنویسید.'|t:ui_lang }}</p>
+  <div class="cred">
+    <div class="row"><small>{{ 'نام کاربری'|t:ui_lang }}</small><b id="u">{{ card.username }}</b><button class="btn ghost sm" type="button" data-copy="u">{{ 'کپی'|t:ui_lang }}</button></div>
+    <div class="row"><small>{{ 'رمز'|t:ui_lang }}</small><b id="pw">{{ card.password }}</b><button class="btn ghost sm" type="button" data-copy="pw">{{ 'کپی'|t:ui_lang }}</button></div>
+  </div>
+  <div class="card">
+    <div class="kv"><span>{{ 'بسته'|t:ui_lang }}</span><b>{{ order.package|package_name:ui_lang }}</b></div>
+    <div class="kv"><span>{{ 'شرکت مخابراتی'|t:ui_lang }}</span><b>{{ order.isp.name }}</b></div>
+    <div class="kv"><span>{{ 'مبلغ'|t:ui_lang }}</span><b>{{ order.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</b></div>
+    <div class="kv"><span>{{ 'تاریخ'|t:ui_lang }}</span><b>{{ order.paid_at|date_lang:ui_lang }}</b></div>
+    <div class="kv"><span>{{ 'شمارهٔ سفارش'|t:ui_lang }}</span><b>{{ order.number|number_lang:ui_lang }}</b></div>
+  </div>
+  <p class="small">{{ 'با نام کاربری و رمز بالا، در شبکهٔ وای‌فای شرکت وارد شوید. اگر کارت کار نکرد به ما خبر بدهید تا کارت دیگری بدهیم.'|t:ui_lang }}</p>
+  {% if cfg.whatsapp %}<a class="btn ghost" href="https://wa.me/93{{ cfg.whatsapp|slice:'1:' }}?text=%D8%B3%D9%84%D8%A7%D9%85%D8%8C%20%D8%B3%D9%81%D8%A7%D8%B1%D8%B4%20{{ order.number }}" rel="noopener">{{ 'مشکل دارم · واتساپ'|t:ui_lang }}</a>{% endif %}
+  <a class="btn ghost" style="margin-top:10px" href="/">{{ 'خرید کارت دیگر'|t:ui_lang }}</a>
+
+{% elif order.status == 'pending' %}
+  {% if result == 'failed' %}<div class="err">{{ 'پرداخت انجام نشد. اگر پول از حساب شما کم شده، چند دقیقه صبر کنید؛ این صفحه خودکار به‌روز می‌شود.'|t:ui_lang }}</div>{% endif %}
+  <div class="card" style="text-align:center">
+    <div class="big"><span class="pulse"></span></div>
+    <h3 style="margin:0">{{ 'در انتظار تأیید پرداخت…'|t:ui_lang }}</h3>
+    <p class="small" id="wait">{{ 'همین‌که حساب‌پی پرداخت را تأیید کند، کارت اینجا نشان داده می‌شود. این صفحه را نبندید.'|t:ui_lang }}</p>
+  </div>
+  <div class="card">
+    <div class="kv"><span>{{ 'بسته'|t:ui_lang }}</span><b>{{ order.package|package_name:ui_lang }}</b></div>
+    <div class="kv"><span>{{ 'شرکت مخابراتی'|t:ui_lang }}</span><b>{{ order.isp.name }}</b></div>
+    <div class="kv"><span>{{ 'مبلغ'|t:ui_lang }}</span><b>{{ order.price_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</b></div>
+  </div>
+  {% if remaining > 0 %}
+  <form method="post" action="{% url 'order_retry' order.code %}">{% csrf_token %}<button class="btn ghost" type="submit">{{ 'رفتن دوباره به صفحهٔ پرداخت'|t:ui_lang }}</button></form>
+  <p class="small" style="text-align:center">{{ 'کارت شما تا'|t:ui_lang }} <b>{{ remaining|number_lang:ui_lang }}</b> {{ 'ثانیهٔ دیگر برایتان رزرو است.'|t:ui_lang }}</p>
+  {% else %}<p class="small">{{ 'مهلت پرداخت تمام شد. اگر پول کم شده، با پشتیبانی تماس بگیرید.'|t:ui_lang }}</p>{% endif %}
+
+{% elif order.status == 'attention' %}
+  <div class="card" style="text-align:center"><div class="big">⏳</div><h3 style="margin:0">{{ 'پرداخت شما دریافت شد'|t:ui_lang }}</h3>
+  <p class="small">{{ 'کارت در حال بررسی است و به‌زودی تحویل می‌شود. شمارهٔ سفارش:'|t:ui_lang }} <b>{{ order.number|number_lang:ui_lang }}</b>{% if cfg.whatsapp %}<br><a href="https://wa.me/93{{ cfg.whatsapp|slice:'1:' }}">{{ 'واتساپ پشتیبانی:'|t:ui_lang }} <span class="mono">{{ cfg.whatsapp }}</span></a>{% endif %}</p></div>
+{% else %}
+  <div class="card" style="text-align:center"><div class="big">⌛</div><h3 style="margin:0">{{ 'این سفارش بسته شده است'|t:ui_lang }}</h3>
+  <p class="small">{{ 'اگر پرداختی انجام داده‌اید و کارتی نگرفته‌اید، شمارهٔ سفارش'|t:ui_lang }} <b>{{ order.number|number_lang:ui_lang }}</b> {{ 'را به پشتیبانی بگویید.'|t:ui_lang }}</p></div>
+  <a class="btn" href="/">{{ 'خرید تازه'|t:ui_lang }}</a>
+{% endif %}
+{% endblock %}
+{% block js %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){var t=document.getElementById(b.dataset.copy).textContent;
+ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(function(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()});
+ var o=b.textContent;b.textContent='{{ 'کپی شد ✓'|t:ui_lang }}';setTimeout(function(){b.textContent=o},1400)}});
+{% if order.status == 'pending' or order.status == 'attention' %}
+(function(){var n=0,url='{% url "order_status" order.code %}';
+ function tick(){n++;fetch(url,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.status!==('{{ order.status }}'))location.replace(location.pathname)}).catch(function(){});
+ if(n<200)setTimeout(tick,n<20?3000:8000)}
+ setTimeout(tick,2500)})();
+{% endif %}
+</script>
+{% endblock %}

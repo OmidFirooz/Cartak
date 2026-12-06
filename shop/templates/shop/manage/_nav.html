@@ -3,6 +3,7 @@
   <a href="{% url 'manage_orders' %}" class="{% if nav == 'orders' %}on{% endif %}">Orders</a>
   <a href="{% url 'manage_stock' %}" class="{% if nav == 'stock' %}on{% endif %}">Card stock</a>
   <a href="{% url 'manage_import' %}" class="{% if nav == 'import' %}on{% endif %}">Import cards</a>
+  <a href="{% url 'manage_manual_sales' %}" class="{% if nav == 'manual' %}on{% endif %}">Manual delivery</a>
   <a href="{% url 'manage_isps' %}" class="{% if nav == 'isps' or nav == 'pay' %}on{% endif %}">ISPs</a>
   <a href="{% url 'manage_settings' %}" class="{% if nav == 'settings' %}on{% endif %}">Packages &amp; prices</a>
   <a class="nav-admin" href="/{{ ADMIN_PATH }}/">Django admin</a>

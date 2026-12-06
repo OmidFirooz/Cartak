@@ -21,7 +21,7 @@ class SiteConfig(models.Model):
     shop_name = models.CharField('نام فروشگاه', max_length=60, default='کارتک')
     shop_name_en = models.CharField(max_length=60, blank=True)
     shop_name_ps = models.CharField(max_length=60, blank=True)
-    whatsapp = models.CharField('شمارهٔ واتساپ پشتیبانی', max_length=20, blank=True, help_text='مثلاً 0791234567')
+    whatsapp = models.CharField('شمارهٔ واتساپ پشتیبانی', max_length=20, blank=True, default='0793708179', help_text='مثلاً 0791234567')
     support_text = models.CharField('پیام پشتیبانی', max_length=200, blank=True, default='برای هر مشکل با ما تماس بگیرید.')
     support_text_en = models.CharField(max_length=200, blank=True)
     support_text_ps = models.CharField(max_length=200, blank=True)

@@ -1,0 +1,69 @@
+# Cartak (کارتک) — automatic internet-card shop
+
+Buyers open your website, pick a package, pay with **HesabPay**, and the card (username + password) appears on screen right after the payment is confirmed. You only add cards and watch the dashboard.
+
+Stack: Django 5 (Python), TiDB for hosted data, SQLite for local development, gunicorn, Caddy (automatic HTTPS). Dari/Pashto/English, mobile-first and installable.
+
+## How it works
+1. Buyer picks a package + enters a phone number → the app **reserves one card** (15 min) and creates a HesabPay payment session.
+2. Buyer pays on HesabPay's hosted page.
+3. HesabPay calls `https://YOUR-DOMAIN/webhooks/hesabpay/`. The app checks the call with HesabPay's own verify endpoint, checks the amount, then marks the order paid and **hands over the reserved card**. The buyer's receipt page updates by itself.
+4. Unpaid orders expire after 15 minutes and the card goes back to stock.
+
+Safety built in: a card can never be given to two buyers; a repeated webhook never gives a second card; a wrong amount or forged webhook never gives a card; card passwords are encrypted in the database; an order link is a long random secret; limits stop one person from reserving all your stock.
+
+## Try it on your computer (no money involved)
+```
+cd site
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+export DEBUG=1 HESAB_MODE=mock                          # Windows: set DEBUG=1 & set HESAB_MODE=mock
+python manage.py migrate
+python manage.py seed_packages --demo                   # 5 packages + a few fake cards
+python manage.py createsuperuser                        # your owner login
+python manage.py runserver
+```
+Shop: http://localhost:8000 — Owner panel: http://localhost:8000/manage/ — Django admin: http://localhost:8000/admin-panel/
+In mock mode the "HesabPay" page is a fake with a "successful payment" button.
+
+## Go live (VPS + domain)
+You need: a small VPS (1 vCPU / 1 GB is enough), a domain name pointing to it (A record), Docker.
+1. Copy this `site` folder to the server. `cp .env.example .env` and fill it (SECRET_KEY, ALLOWED_HOSTS, SITE_URL, ADMIN_PATH, HESAB_API_KEY, and the TiDB connection values). Put your domain in `Caddyfile`.
+2. HesabPay dashboard: create an **API key**, add your **domain** and complete HesabPay's DNS verification (production requires a verified domain), and register the **webhook URL** `https://YOUR-DOMAIN/webhooks/hesabpay/`.
+3. Start with `HESAB_MODE=sandbox` and test a payment end to end, then change to `live`.
+4. `docker compose up -d --build` then `docker compose exec app python manage.py createsuperuser`.
+5. Open `https://YOUR-DOMAIN/manage/`, log in, and set your WhatsApp number, public text, and package names. Package records describe data sizes; per-card prices and costs are entered when you import stock.
+
+## Deploy on Render with TiDB
+
+Render runs the Django container directly; TiDB holds durable application data outside Render's temporary filesystem. Render Free services can sleep and take time to wake, so upgrade the web service for reliable daily checkout. Do not rely on a sleeping service for time-sensitive live payments.
+
+1. In Render, create a Docker web service for this repository. Render supplies HTTPS and an `onrender.com` hostname; Caddy and `docker-compose.yml` are not used for this service.
+2. Before deploying, add `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DB_NAME` from TiDB Cloud's **Connect → General** panel. Set `TIDB_SSL_MODE=REQUIRED`; if you have a CA certificate, mount it and set `TIDB_CA_PATH` plus `TIDB_SSL_MODE=VERIFY_IDENTITY`.
+3. Also set `DEBUG=0`, `HESAB_MODE=live`, `HESAB_API_KEY`, `SECRET_KEY`, a hard-to-guess `ADMIN_PATH`, `BOOTSTRAP_ADMIN_USERNAME`, and `BOOTSTRAP_ADMIN_PASSWORD`. Optionally set `BOOTSTRAP_ADMIN_EMAIL`. Enter secrets in Render only; never commit them. Leave `FIELD_KEY` unset so the app derives a stable encryption key from `SECRET_KEY`; never change `SECRET_KEY` after importing cards. The image binds Gunicorn to Render's `PORT`. `SITE_URL` and `ALLOWED_HOSTS` default to Render's hostname when available; override if needed. Production startup refuses to use SQLite on Render if TiDB settings are missing.
+4. Open the Render URL and sign in at `/manage/`. Default package sizes are seeded automatically; add ISPs and import your card stock.
+5. In HesabPay's Production Developer portal, register `https://YOUR-SERVICE.onrender.com/webhooks/hesabpay/` for payment success (and optionally failure). Use the exact HTTPS URL. If HesabPay requires domain verification for the Render hostname, use a domain you control or ask HesabPay whether it accepts Render's domain.
+6. Place one test order only after confirming that 10 AFN is allowed and understanding the real charge and gateway fees.
+## Daily use
+- **Manage ISPs:** Owner panel → **ISPs**: add each provider and optional contact details. Open an ISP account to see cards imported, cards sold by package, sales revenue, purchase cost, payments made, and the remaining balance. Payments are tracked separately for each ISP.
+- Existing cards and payments without an ISP recorded are migrated to an inactive **Other / Unknown** account. Assign the old cards and payments to the correct ISP in Django admin to include them in the right account and make old stock available to customers.
+- **Add cards:** Owner panel → **Import cards**: choose the package size and ISP, enter the customer price and what you paid per card, then paste credentials or upload a UTF-8 CSV with `username,password` columns. Preview and confirm the import. Each card keeps its own ISP and prices. If cards have different prices or costs, import them as separate batches. Customers can filter by package or ISP.
+- **Manual bank/card delivery:** Owner panel → **Manual delivery**: verify the direct deposit in your bank first, select a card, enter the customer phone, amount, method, and reference, then record the sale. The order page reveals that card and opens a WhatsApp chat with the buyer. Cartak does not automatically verify direct bank transfers.
+- **Customer help:** The homepage explains HesabPay checkout, lists payment methods as options that may appear in HesabPay, links to account sign-up help, explains manual bank-transfer steps, and displays the WhatsApp/call contact number.
+- **Database check:** The owner dashboard shows the active database. On Render it should say `TiDB · cartak`; the app now refuses to start with SQLite on Render even if `DEBUG=1`.
+- **Dashboard:** today / 7 / 30 day profit, stock with low-stock warnings, what you owe the ISP, recent sales.
+- **Problem orders** (red banner): money arrived but no card was available, or the amount did not match. Open the order → add cards, then "confirm manually", or replace/close it.
+- **Bad card:** order page → "replace card": the old card is marked bad and the buyer sees the new one on the same link.
+- **Paid at HesabPay but order still pending** (webhook lost): open the order → paste the HesabPay transaction number → confirm manually.
+- **Paying the ISP:** "حساب با شرکت" → record each payment; the owed amount updates.
+
+## Backups (important)
+TiDB stores application records outside the Render service, so redeploys and free-service spin-downs do not erase orders, ISP accounts, packages, or card stock. Configure TiDB backups and retain the `SECRET_KEY` / `FIELD_KEY` values: without the encryption key, stored card passwords cannot be read. Keep Render environment secrets private.
+
+Cartak includes a mobile install manifest and service worker. On supported mobile browsers, use the **Install Cartak** control or the browser's **Add to Home Screen** menu. The installed app needs an internet connection for checkout and account management.
+
+## Not verified yet (I could not test these against the real service)
+- Real HesabPay calls: written from HesabPay's public documentation and tested against a local stand-in server, not against HesabPay itself. Test in `sandbox` first.
+- HesabPay fees, minimum amounts and exact webhook retry behaviour in your account.
+- The Docker/Caddy files were not run here.
+- The app has no SMS/WhatsApp sending; the buyer sees the card on the page (and the order link stays valid).

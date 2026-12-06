@@ -1,0 +1,27 @@
+{% extends 'shop/base.html' %}{% load fa ui static %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Import cards{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='import' %}
+<form method="post" class="card" enctype="multipart/form-data">{% csrf_token %}
+  <label class="field"><span>Package size</span><select class="input" name="package" required><option value="">— Select a package —</option>{% for p in packages %}<option value="{{ p.id }}" {% if pkg == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name_en|default:p.name }} · {{ p.data_gb }} GB</option>{% endfor %}</select></label>
+  <div class="form-grid">
+    <label class="field"><span>ISP / provider</span><select class="input" name="isp" required><option value="">— Select an ISP —</option>{% for i in isps %}<option value="{{ i.id }}" {% if isp == i.id|stringformat:'s' %}selected{% endif %}>{{ i.name }}</option>{% endfor %}</select>{% if not isps %}<small class="small">Add an ISP first in <a href="{% url 'manage_isps' %}">ISPs</a>.</small>{% endif %}</label>
+    <label class="field"><span>Customer price for these cards (AFN)</span><input class="input" name="price_afn" type="number" min="1" step="1" value="{{ price }}" required></label>
+    <label class="field"><span>What you paid per card (AFN)</span><input class="input" name="cost_afn" type="number" min="0" step="1" value="{{ cost }}" required></label>
+  </div>
+  <p class="small">Each imported card saves these amounts. If the price or your cost changed, enter the new amounts for that import. Import cards with different amounts in separate batches.</p>
+  <label class="field"><span>Upload CSV (optional)</span><input class="input" type="file" name="csv_file" accept=".csv,text/csv"><small class="small">UTF-8 CSV, max 180 KB, with columns <code>username,password</code>. <a href="{% static 'shop/cards-template.csv' %}" download>Download a blank template</a>. Preview first, then confirm the import.</small></label>
+  <label class="field"><span>Cards — one per line, username and password separated by a space, comma, or tab</span><textarea class="input" name="text" placeholder="12345 67890&#10;23456 11111">{{ text }}</textarea><small class="small">Enter cards here or upload a CSV above.</small></label>
+  <label class="field"><span>Batch label (optional)</span><input class="input" name="label" value="{{ label }}" placeholder="e.g. November stock"></label>
+  <button class="btn ghost" type="submit" name="act" value="preview">Preview import</button>
+  {% if pv %}
+  <div class="card" style="margin:14px 0 0">
+    <div class="kv"><span>Ready to import</span><b style="color:var(--ok)">{{ pv.fresh|length|number_lang:'en' }}</b></div>
+    <div class="kv"><span>Already in stock</span><b>{{ pv.dup_db|length|number_lang:'en' }}</b></div>
+    <div class="kv"><span>Duplicates in this paste</span><b>{{ pv.dup_paste|length|number_lang:'en' }}</b></div>
+    <div class="kv"><span>Invalid lines</span><b {% if pv.invalid %}style="color:var(--bad)"{% endif %}>{{ pv.invalid|length|number_lang:'en' }}</b></div>
+    {% if pv.invalid %}<p class="small mono">{% for l in pv.invalid|slice:':5' %}{{ l }}<br>{% endfor %}</p>{% endif %}
+    {% if pv.fresh %}<button class="btn" type="submit" name="act" value="import" style="margin-top:10px">Import {{ pv.fresh|length|number_lang:'en' }} cards</button>{% endif %}
+  </div>{% endif %}
+</form>
+{% endblock %}

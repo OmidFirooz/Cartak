@@ -11,9 +11,10 @@
 <div class="kv"><span>Created</span><b>{{ order.created_at|date:'Y-m-d H:i' }}</b></div>
 {% if order.paid_at %}<div class="kv"><span>Paid</span><b>{{ order.paid_at|date:'Y-m-d H:i' }}</b></div>{% endif %}
 {% if order.transaction_id %}<div class="kv"><span>HesabPay transaction</span><b class="mono">{{ order.transaction_id }}</b></div>{% endif %}
-{% if order.sender_account %}<div class="kv"><span>Payer account</span><b class="mono">{{ order.sender_account }}</b></div>{% endif %}
+{% if order.sender_account %}<div class="kv"><span>{% if manual_sale %}Direct payment method{% else %}Payer account{% endif %}</span><b class="mono">{{ order.sender_account }}</b></div>{% endif %}
 {% if card %}<div class="kv"><span>Card</span><b class="mono">{{ card.username }} / {{ card.password }}</b></div>{% endif %}
-{% if order.note %}<div class="err" style="margin-top:10px">{{ order.note }}</div>{% endif %}
+{% if manual_sale %}<a class="btn ghost" style="margin-top:12px" href="https://wa.me/93{{ order.phone|slice:'1:' }}" target="_blank" rel="noopener">Message customer on WhatsApp</a>{% endif %}
+{% if order.note %}<div class="{% if order.status == 'paid' %}notice{% else %}err{% endif %}" style="margin-top:10px">{{ order.note }}</div>{% endif %}
 </div>
 {% if order.status == 'paid' or order.status == 'attention' %}
 <form method="post" class="card" onsubmit="return confirm('Mark the current card as faulty and deliver a replacement?')">{% csrf_token %}<input type="hidden" name="act" value="replace">

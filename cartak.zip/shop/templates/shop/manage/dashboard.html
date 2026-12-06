@@ -1,0 +1,27 @@
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Management dashboard{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='home' %}
+{% if database_is_ephemeral %}<div class="err">Database: {{ database_label }}. This data can disappear on a Render restart. Configure TIDB_HOST, TIDB_DB_NAME, TIDB_USER, and TIDB_PASSWORD in Render.</div>{% else %}<div class="msg-ok">Database: {{ database_label }} · saved records persist outside the web instance.</div>{% endif %}
+{% if mock %}<div class="notice">Test mode (mock) is active; no real payment is made. Set HESAB_MODE=live for live checkout.</div>{% endif %}
+{% if attention %}<a href="{% url 'manage_orders' %}?s=attention" class="err" style="display:block">⚠ {{ attention|fa }} order(s) need your attention (payment received but card not delivered, or amount mismatch).</a>{% endif %}
+<div class="stats c4">
+  <div class="stat hi"><small>Profit today</small><b>{{ today.profit|money_lang:'en' }}</b><i>AFN</i></div>
+  <div class="stat"><small>Sales today</small><b>{{ today.n|number_lang:'en' }}</b><i>cards · {{ today.rev|money_lang:'en' }} AFN</i></div>
+  <div class="stat"><small>Profit · 7 days</small><b>{{ week.profit|money_lang:'en' }}</b><i>{{ week.n|number_lang:'en' }} cards</i></div>
+  <div class="stat"><small>Profit · 30 days</small><b>{{ month.profit|money_lang:'en' }}</b><i>{{ month.n|number_lang:'en' }} cards</i></div>
+</div>
+<div class="card" style="margin-top:14px"><div class="kv"><span>Amount owed to provider (purchases − payments)</span><b>{{ owed|money_lang:'en' }} AFN</b></div>
+<div class="kv"><span>Total cost · paid to provider</span><b>{{ owed_total|money_lang:'en' }} · {{ paid_to|money_lang:'en' }}</b></div>
+<div class="kv"><span>Orders awaiting payment</span><b>{{ pending|number_lang:'en' }}</b></div></div>
+<h3>Card stock</h3>
+<div class="card">{% for x in stock %}
+  <div style="padding:8px 0;{% if not forloop.last %}border-bottom:1px solid var(--line){% endif %}">
+    <div class="kv" style="border:0;padding:0"><b>{{ x.p.name_en|default:x.p.name }}</b><span>{{ x.left|number_lang:'en' }} available{% if x.left == 0 %} · <b style="color:var(--bad)">Sold out</b>{% elif x.low %} · <b style="color:var(--gold)">Low</b>{% endif %}</span></div>
+    <div class="bar {% if x.left == 0 %}zero{% elif x.low %}low{% endif %}"><i style="width:{% widthratio x.left 50 100 %}%"></i></div></div>
+{% empty %}<p class="small">No packages yet. Add one under Packages &amp; prices.</p>{% endfor %}</div>
+<h3>Recent sales</h3>
+<div class="card tr"><table><tr><th>Order</th><th>ISP</th><th>Package</th><th>Phone</th><th>Time</th></tr>
+{% for o in recent %}<tr><td><a href="{% url 'manage_order' o.pk %}">{{ o.number|number_lang:'en' }}</a></td><td>{{ o.isp.name }}</td><td>{{ o.package.name_en|default:o.package.name }}</td><td class="mono">{{ o.phone }}</td><td>{{ o.paid_at|date:'Y-m-d H:i' }}</td></tr>
+{% empty %}<tr><td colspan="5" class="small">No sales recorded yet.</td></tr>{% endfor %}</table></div>
+{% endblock %}

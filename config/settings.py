@@ -95,7 +95,7 @@ if _TIDB_HOST:
     }}
     if not all(DATABASES['default'][key] for key in ('NAME', 'USER', 'PASSWORD')):
         raise RuntimeError('TIDB_DB_NAME, TIDB_USER, and TIDB_PASSWORD are required when TIDB_HOST is set.')
-elif not DEBUG and _RENDER_HOST:
+elif _RENDER_HOST or env_bool('RENDER', False):
     raise RuntimeError('Configure the persistent TiDB connection (TIDB_HOST, TIDB_DB_NAME, TIDB_USER, TIDB_PASSWORD) before starting Cartak on Render.')
 else:
     DATABASES = {'default': {

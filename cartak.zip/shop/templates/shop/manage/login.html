@@ -1,0 +1,11 @@
+{% extends 'shop/base.html' %}
+{% block robots %}noindex,nofollow{% endblock %}{% block sub %}Owner sign in{% endblock %}
+{% block body %}
+<form method="post" class="card">{% csrf_token %}
+  {% if form.errors %}<div class="err">Incorrect username or password.</div>{% endif %}
+  <label class="field"><span>Username</span><input class="input" name="username" autocomplete="username" autofocus required></label>
+  <label class="field"><span>Password</span><input class="input" type="password" name="password" autocomplete="current-password" required></label>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn" type="submit">Sign in</button>
+</form>
+{% endblock %}

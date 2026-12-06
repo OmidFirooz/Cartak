@@ -1,0 +1,33 @@
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}{{ isp.name }} account{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='isps' %}
+<div class="card"><div class="kv"><h2 style="margin:0">{{ isp.name }}</h2><a class="btn ghost sm" href="{% url 'manage_isps' %}">All ISPs</a></div>
+{% if isp.contact_name %}<div class="kv"><span>Contact</span><b>{{ isp.contact_name }}</b></div>{% endif %}{% if isp.phone %}<div class="kv"><span>Phone</span><b>{{ isp.phone }}</b></div>{% endif %}{% if isp.notes %}<p class="small">{{ isp.notes }}</p>{% endif %}</div>
+<div class="stats c4">
+  <div class="stat"><small>Packages / cards sold</small><b>{{ summary.sold_count|number_lang:'en' }}</b></div>
+  <div class="stat hi"><small>Sales revenue</small><b>{{ summary.sales_total|money_lang:'en' }}</b><i>AFN</i></div>
+  <div class="stat"><small>Stock purchases</small><b>{{ summary.purchase_total|money_lang:'en' }}</b><i>{{ summary.stock_count|number_lang:'en' }} cards received</i></div>
+  <div class="stat"><small>Paid to ISP</small><b>{{ summary.paid_total|money_lang:'en' }}</b><i>Balance {{ summary.owed|money_lang:'en' }} AFN</i></div>
+</div>
+<div class="stats c4" style="margin-top:10px">
+  <div class="stat"><small>Cards still in stock</small><b>{{ summary.available|number_lang:'en' }}</b></div>
+  <div class="stat"><small>Cost of cards sold</small><b>{{ summary.sold_cost|money_lang:'en' }}</b><i>AFN</i></div>
+</div>
+<div class="settings-grid" style="margin-top:14px;align-items:start">
+  <section class="card"><h3 style="margin-top:0">Record a payment to {{ isp.name }}</h3>
+    <p class="small">Payments reduce the balance for this ISP. The balance is card purchase costs minus payments recorded.</p>
+    <form method="post">{% csrf_token %}
+      <label class="field"><span>Amount (AFN)</span><input class="input" name="amount" type="number" min="1" step="1" required></label>
+      <label class="field"><span>Method</span><select class="input" name="method"><option>Cash</option><option>HesabPay</option><option>M-Paisa</option><option>Bank</option></select></label>
+      <label class="field"><span>Note / reference</span><input class="input" name="note" maxlength="200"></label>
+      <button class="btn" type="submit">Record ISP payment</button>
+    </form>
+    <h3>Payment history</h3><div>{% for p in payments %}<div class="kv"><span>{{ p.date|date:'Y-m-d' }} · {{ p.method }}{% if p.note %} · {{ p.note }}{% endif %}</span><b>{{ p.amount_afn|money_lang:'en' }} AFN</b></div>{% empty %}<p class="small">No payments recorded yet.</p>{% endfor %}</div>
+  </section>
+  <section><h3 style="margin-top:0">Packages sold</h3><div class="card tr"><table><tr><th>Package</th><th>Sold</th><th>Sales (AFN)</th><th>Cost (AFN)</th></tr>
+    {% for p in package_sales %}<tr><td>{{ p.package__name_en|default:p.package__name }} · {{ p.package__data_gb }} GB</td><td>{{ p.count|number_lang:'en' }}</td><td>{{ p.revenue|money_lang:'en' }}</td><td>{{ p.cost|money_lang:'en' }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="small">No completed sales for this ISP yet.</td></tr>{% endfor %}
+  </table></div></section>
+</div>
+{% endblock %}

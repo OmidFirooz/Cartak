@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Cartak",
+  "short_name": "Cartak",
+  "description": "Buy internet data cards from Cartak",
+  "lang": "fa-AF",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F6F3",
+  "theme_color": "#F5F6F3",
+  "categories": ["shopping"],
+  "icons": [
+    { "src": "/static/shop/icons/cartak-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

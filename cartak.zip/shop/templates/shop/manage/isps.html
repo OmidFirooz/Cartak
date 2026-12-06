@@ -1,0 +1,34 @@
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}ISPs{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='isps' %}
+<div class="settings-grid">
+  <section class="card">
+    <h2 class="section-title">{% if selected %}Edit ISP{% else %}Add an ISP{% endif %}</h2>
+    <p class="small">Create each internet provider once. Select it from the card import form. ISP records with card or payment history can be deactivated, but not deleted.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="isp"><input type="hidden" name="isp_id" value="{{ selected.pk|default:'' }}">
+      <label class="field"><span>ISP name</span><input class="input" name="name" maxlength="80" required value="{% if values %}{{ values.name }}{% else %}{{ selected.name|default:'' }}{% endif %}" placeholder="e.g. Afghan Wireless"></label>
+      <label class="field"><span>Contact person (optional)</span><input class="input" name="contact_name" maxlength="100" value="{% if values %}{{ values.contact_name }}{% else %}{{ selected.contact_name|default:'' }}{% endif %}"></label>
+      <label class="field"><span>Phone (optional)</span><input class="input" name="phone" maxlength="30" value="{% if values %}{{ values.phone }}{% else %}{{ selected.phone|default:'' }}{% endif %}"></label>
+      <label class="field"><span>Notes (optional)</span><input class="input" name="notes" maxlength="250" value="{% if values %}{{ values.notes }}{% else %}{{ selected.notes|default:'' }}{% endif %}"></label>
+      <label class="check-field"><input type="checkbox" name="is_active" {% if values %}{% if values.is_active %}checked{% endif %}{% elif not selected or selected.is_active %}checked{% endif %}> Active for new card imports</label>
+      <button class="btn" type="submit">Save ISP</button>
+      {% if selected %}<a class="btn ghost" href="{% url 'manage_isps' %}" style="margin-top:8px">Cancel</a>{% endif %}
+    </form>
+  </section>
+  <section>
+    <h2 class="section-title">Provider accounts</h2>
+    <div class="package-list">
+      {% for r in rows %}<article class="card package-row">
+        <div><strong>{{ r.isp.name }}</strong>{% if not r.isp.is_active %} <span class="badge">Inactive</span>{% endif %}
+          {% if r.isp.contact_name or r.isp.phone %}<div class="small">{{ r.isp.contact_name }}{% if r.isp.phone %} · {{ r.isp.phone }}{% endif %}</div>{% endif %}
+          <div class="small">Cards sold: <b>{{ r.sold_count|number_lang:'en' }}</b> · Sales: <b>{{ r.sales_total|money_lang:'en' }} AFN</b></div>
+          <div class="small">Stock: {{ r.available|number_lang:'en' }} available · {{ r.stock_count|number_lang:'en' }} imported</div>
+          <div class="small">Purchase cost: {{ r.purchase_total|money_lang:'en' }} · Paid: {{ r.paid_total|money_lang:'en' }} · Balance: <b>{{ r.owed|money_lang:'en' }} AFN</b></div>
+        </div>
+        <div class="package-actions"><a class="btn sm" href="{% url 'manage_isp_detail' r.isp.pk %}">Account &amp; payments</a><a class="btn ghost sm" href="?edit={{ r.isp.pk }}">Edit</a></div>
+      </article>{% empty %}<div class="card small">No ISPs yet. Add one before importing cards.</div>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

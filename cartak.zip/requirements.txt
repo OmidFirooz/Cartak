@@ -1,0 +1,7 @@
+Django>=5.2,<5.3
+gunicorn>=22
+whitenoise>=6.6
+cryptography>=42
+requests>=2.31
+mysqlclient>=2.2.4
+django-tidb~=5.2.0

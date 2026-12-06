@@ -1,0 +1,58 @@
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Packages and prices{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='settings' %}
+<section class="card">
+  <h2 class="section-title">Public site text</h2>
+  <p class="small">The public shop defaults to Dari. Add English and Pashto translations here; if a translation is blank, the Dari text is shown.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="site">
+    <div class="form-grid">
+      <label class="field"><span>Shop name · Dari</span><input class="input" name="shop_name" maxlength="60" value="{{ cfg.shop_name }}" required></label>
+      <label class="field"><span>Shop name · English</span><input class="input" name="shop_name_en" maxlength="60" value="{{ cfg.shop_name_en }}"></label>
+      <label class="field"><span>Shop name · Pashto</span><input class="input" name="shop_name_ps" maxlength="60" value="{{ cfg.shop_name_ps }}"></label>
+      <label class="field"><span>WhatsApp support number</span><input class="input" name="whatsapp" maxlength="20" value="{{ cfg.whatsapp }}" placeholder="0791234567"></label>
+      <label class="field"><span>Support note · Dari</span><input class="input" name="support_text" maxlength="200" value="{{ cfg.support_text }}"></label>
+      <label class="field"><span>Support note · English</span><input class="input" name="support_text_en" maxlength="200" value="{{ cfg.support_text_en }}"></label>
+      <label class="field"><span>Support note · Pashto</span><input class="input" name="support_text_ps" maxlength="200" value="{{ cfg.support_text_ps }}"></label>
+      <label class="field"><span>Homepage notice · Dari</span><input class="input" name="notice" maxlength="200" value="{{ cfg.notice }}"></label>
+      <label class="field"><span>Homepage notice · English</span><input class="input" name="notice_en" maxlength="200" value="{{ cfg.notice_en }}"></label>
+      <label class="field"><span>Homepage notice · Pashto</span><input class="input" name="notice_ps" maxlength="200" value="{{ cfg.notice_ps }}"></label>
+    </div>
+    <button class="btn" type="submit">Save public text</button>
+  </form>
+</section>
+<div class="settings-grid">
+  <section class="card">
+    <h2 class="section-title">{% if selected %}Edit package{% else %}Add a package{% endif %}</h2>
+    <p class="small">A package defines the data size and its names. Set the ISP, customer price, and your actual per-card cost each time you import cards.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="package"><input type="hidden" name="package_id" value="{{ selected.pk|default:'' }}">
+      <label class="field"><span>Dari package name</span><input class="input" name="name" maxlength="60" required value="{{ selected.name|default:'' }}"></label>
+      <label class="field"><span>English package name</span><input class="input" name="name_en" maxlength="60" value="{{ selected.name_en|default:'' }}"></label>
+      <label class="field"><span>Pashto package name</span><input class="input" name="name_ps" maxlength="60" value="{{ selected.name_ps|default:'' }}"></label>
+      <div class="form-grid">
+        <label class="field"><span>Data size (GB)</span><input class="input" name="data_gb" type="number" min="0.1" step="0.1" required value="{{ selected.data_gb|default:'' }}"></label>
+        <label class="field"><span>Display order</span><input class="input" name="sort_order" type="number" min="0" step="1" value="{{ selected.sort_order|default:'0' }}"></label>
+      </div>
+      <label class="check-field"><input type="checkbox" name="is_active" {% if not selected or selected.is_active %}checked{% endif %}> Show this package to customers</label>
+      <button class="btn" type="submit">Save package</button>
+      {% if selected %}<a class="btn ghost" href="{% url 'manage_settings' %}" style="margin-top:8px">Cancel editing</a>{% endif %}
+    </form>
+  </section>
+  <section>
+    <h2 class="section-title">Packages</h2>
+    <div class="package-list">
+      {% for p in packages %}
+      <article class="card package-row">
+        <div><strong>{{ p.name }}</strong>{% if not p.is_active %}<span class="badge">Inactive</span>{% endif %}
+          <div class="small">{{ p.data_gb }} GB · Prices are set per card when imported</div>
+          {% if p.name_en or p.name_ps %}<div class="small">EN: {{ p.name_en|default:'—' }} · PS: {{ p.name_ps|default:'—' }}</div>{% endif %}
+        </div>
+        <div class="package-actions"><a class="btn ghost sm" href="?edit={{ p.pk }}">Edit</a>
+          <form method="post" onsubmit="return confirm('Delete or deactivate this package?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="package_id" value="{{ p.pk }}"><button class="btn danger sm" type="submit">Delete</button></form>
+        </div>
+      </article>
+      {% empty %}<div class="card small">No packages yet. Use the form to add one.</div>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

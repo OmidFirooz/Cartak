@@ -2,6 +2,7 @@
 {% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Management dashboard{% endblock %}
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='home' %}
+{% if database_is_ephemeral %}<div class="err">Database: {{ database_label }}. This data can disappear on a Render restart. Configure TIDB_HOST, TIDB_DB_NAME, TIDB_USER, and TIDB_PASSWORD in Render.</div>{% else %}<div class="msg-ok">Database: {{ database_label }} · saved records persist outside the web instance.</div>{% endif %}
 {% if mock %}<div class="notice">Test mode (mock) is active; no real payment is made. Set HESAB_MODE=live for live checkout.</div>{% endif %}
 {% if attention %}<a href="{% url 'manage_orders' %}?s=attention" class="err" style="display:block">⚠ {{ attention|fa }} order(s) need your attention (payment received but card not delivered, or amount mismatch).</a>{% endif %}
 <div class="stats c4">

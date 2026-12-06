@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import logging
 from datetime import timedelta
@@ -8,7 +10,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
-from django.db.models import Count, Sum
+from django.db import transaction
+from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
@@ -197,12 +200,16 @@ def dashboard(request):
     stock = [{'p': p, 'left': counts.get(p.id, 0), 'low': counts.get(p.id, 0) <= cfg.low_stock} for p in Package.objects.filter(is_active=True)]
     owed_total = Card.objects.aggregate(s=Sum('cost_afn'))['s'] or 0
     paid_to = ProviderPayment.objects.aggregate(s=Sum('amount_afn'))['s'] or 0
+    database_engine = settings.DATABASES['default']['ENGINE']
+    database_name = settings.DATABASES['default']['NAME']
+    database_label = ('TiDB · %s' % database_name) if 'tidb' in database_engine else ('SQLite (local only)' if 'sqlite' in database_engine else 'External database')
     ctx = {'today': _period(1), 'week': _period(7), 'month': _period(30), 'stock': stock,
            'attention': Order.objects.filter(status=Order.ATTENTION).count(),
            'pending': Order.objects.filter(status=Order.PENDING, expires_at__gt=timezone.now()).count(),
            'owed': owed_total - paid_to, 'owed_total': owed_total, 'paid_to': paid_to,
            'recent': Order.objects.filter(status=Order.PAID).select_related('package', 'isp')[:8],
-           'mock': settings.HESAB_MODE == 'mock', 'mode': settings.HESAB_MODE}
+           'mock': settings.HESAB_MODE == 'mock', 'mode': settings.HESAB_MODE,
+           'database_label': database_label, 'database_is_ephemeral': 'sqlite' in database_engine}
     return render(request, 'shop/manage/dashboard.html', ctx)
 
 
@@ -242,7 +249,10 @@ def order_manage(request, pk):
             messages.error(request, str(e))
         return redirect('manage_order', pk=pk)
     order.refresh_from_db()
-    return render(request, 'shop/manage/order.html', {'order': order, 'card': order.card, 'events': order.events.all()[:10]})
+    return render(request, 'shop/manage/order.html', {
+        'order': order, 'card': order.card, 'events': order.events.all()[:10],
+        'manual_sale': order.note.startswith('Manual payment;'),
+    })
 
 
 @staff_required
@@ -263,11 +273,33 @@ def stock(request):
 def import_cards(request):
     packages = Package.objects.all()
     isps = ISP.objects.filter(is_active=True)
-    ctx = {'packages': packages, 'isps': isps, 'text': '', 'pkg': '', 'isp': '', 'price': '', 'cost': ''}
+    ctx = {'packages': packages, 'isps': isps, 'text': '', 'pkg': '', 'isp': '', 'price': '', 'cost': '', 'label': ''}
     if request.method == 'POST':
         text, pkg_id, label = request.POST.get('text', ''), request.POST.get('package', ''), request.POST.get('label', '').strip()
+        csv_file = request.FILES.get('csv_file')
+        if csv_file:
+            try:
+                if csv_file.size > 180_000:
+                    raise ValueError('CSV file must be 180 KB or smaller.')
+                reader = csv.DictReader(io.StringIO(csv_file.read().decode('utf-8-sig')))
+                headers = {str(key or '').strip().lower(): key for key in (reader.fieldnames or [])}
+                if 'username' not in headers or 'password' not in headers:
+                    raise ValueError('CSV needs a header row with username,password columns.')
+                text = '\n'.join('%s %s' % (
+                    str(row.get(headers['username']) or '').strip(),
+                    str(row.get(headers['password']) or '').strip(),
+                ) for row in reader if row.get(headers['username']) or row.get(headers['password']))
+            except (UnicodeDecodeError, csv.Error, ValueError) as exc:
+                messages.error(request, str(exc) or 'Could not read the CSV file. Save it as UTF-8 CSV and try again.')
+                ctx.update(text=request.POST.get('text', ''), pkg=pkg_id, label=label,
+                           isp=request.POST.get('isp', ''), price=request.POST.get('price_afn', ''),
+                           cost=request.POST.get('cost_afn', ''))
+                return render(request, 'shop/manage/import.html', ctx)
         isp_id, raw_price, raw_cost = request.POST.get('isp', '').strip(), request.POST.get('price_afn', ''), request.POST.get('cost_afn', '')
         ctx.update(text=text, pkg=pkg_id, label=label, isp=isp_id, price=raw_price, cost=raw_cost)
+        if not text.strip():
+            messages.error(request, 'Paste card details or upload a CSV file.')
+            return render(request, 'shop/manage/import.html', ctx)
         try:
             package = packages.get(pk=pkg_id)
         except (Package.DoesNotExist, ValueError):
@@ -293,6 +325,63 @@ def import_cards(request):
                     messages.error(request, str(e))
             ctx['pv'] = services.preview_import(text)
     return render(request, 'shop/manage/import.html', ctx)
+
+
+@staff_required
+def manual_sales(request):
+    q = request.GET.get('q', '').strip()
+    cards = Card.objects.filter(status=Card.AVAILABLE).select_related('package', 'isp')
+    if q:
+        cards = cards.filter(Q(username__icontains=q) | Q(isp__name__icontains=q)
+                             | Q(package__name__icontains=q) | Q(package__name_en__icontains=q))
+    return render(request, 'shop/manage/manual_sales.html', {
+        'cards': cards.order_by('package__data_gb', 'isp__name', 'id')[:200], 'q': q,
+    })
+
+
+@staff_required
+def manual_sale(request, card_id):
+    card = get_object_or_404(Card.objects.select_related('package', 'isp'), pk=card_id, status=Card.AVAILABLE)
+    methods = ('FMFB bank transfer', 'Azizi Bank', 'Pashtany Bank', 'AfPay', 'Other bank')
+    if request.method == 'POST':
+        phone = services.normalize_phone(request.POST.get('phone', ''))
+        method = request.POST.get('method', '')
+        reference = request.POST.get('reference', '').strip()[:100]
+        try:
+            amount = int(services.digits(request.POST.get('amount', '')))
+        except (TypeError, ValueError):
+            amount = 0
+        if not phone:
+            messages.error(request, 'Enter a valid customer phone number.')
+        elif method not in methods:
+            messages.error(request, 'Select the bank or payment method.')
+        elif request.POST.get('confirmed_payment') != 'on':
+            messages.error(request, 'Confirm that you verified the transfer in your bank account.')
+        elif amount != card.price_afn:
+            messages.error(request, 'Amount received must match the card price. Confirm the transfer before recording this sale.')
+        else:
+            now = timezone.now()
+            try:
+                with transaction.atomic():
+                    locked = Card.objects.select_for_update().select_related('package', 'isp').get(
+                        pk=card.pk, status=Card.AVAILABLE)
+                    order = Order.objects.create(
+                        package=locked.package, isp=locked.isp, phone=phone,
+                        price_afn=locked.price_afn, cost_afn=locked.cost_afn,
+                        status=Order.PAID, sender_account=method[:30],
+                        expires_at=now, paid_at=now,
+                        note=('Manual payment; method: %s%s' % (
+                            method, '; reference: ' + reference if reference else ''))[:300],
+                        ip=client_ip(request) or None,
+                    )
+                    locked.status, locked.order, locked.sold_at = Card.SOLD, order, now
+                    locked.save(update_fields=['status', 'order', 'sold_at'])
+            except Card.DoesNotExist:
+                messages.error(request, 'That card was just assigned to another sale. Choose an available card.')
+                return redirect('manage_manual_sales')
+            messages.success(request, 'Manual sale recorded. Confirmed card details are on the order page.')
+            return redirect('manage_order', pk=order.pk)
+    return render(request, 'shop/manage/manual_sale.html', {'card': card, 'methods': methods})
 
 
 @staff_required

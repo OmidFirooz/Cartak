@@ -1,0 +1,18 @@
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Record manual sale{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='manual' %}
+<section class="card"><h2 class="section-title">Record bank payment and deliver</h2>
+<div class="kv"><span>Card</span><b class="mono">{{ card.username }}</b></div>
+<div class="kv"><span>Package / ISP</span><b>{{ card.package.name_en|default:card.package.name }} · {{ card.package.data_gb }} GB / {{ card.isp.name }}</b></div>
+<div class="kv"><span>Customer price / your cost</span><b>{{ card.price_afn|money_lang:'en' }} / {{ card.cost_afn|money_lang:'en' }} AFN</b></div>
+<form method="post">{% csrf_token %}
+  <label class="field"><span>Customer phone number</span><input class="input" type="tel" name="phone" inputmode="tel" placeholder="0791234567" required></label>
+  <div class="form-grid"><label class="field"><span>Payment method</span><select class="input" name="method" required><option value="">Select payment method</option>{% for method in methods %}<option value="{{ method }}">{{ method }}</option>{% endfor %}</select></label>
+  <label class="field"><span>Amount received (AFN)</span><input class="input" name="amount" type="number" min="1" step="1" value="{{ card.price_afn }}" required></label></div>
+  <label class="field"><span>Bank reference (optional)</span><input class="input" name="reference" maxlength="100"></label>
+  <label class="check-field"><input type="checkbox" name="confirmed_payment" required> I verified the payment arrived in my bank account.</label>
+  <button class="btn" type="submit">Record paid sale and reveal card</button>
+</form></section>
+<a class="btn ghost" href="{% url 'manage_manual_sales' %}">Back to available cards</a>
+{% endblock %}

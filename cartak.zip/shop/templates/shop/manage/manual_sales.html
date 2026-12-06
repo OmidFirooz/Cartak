@@ -1,0 +1,13 @@
+{% extends 'shop/base.html' %}{% load fa ui %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Manual card delivery{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='manual' %}
+<section class="card"><h2 class="section-title">Deliver after a direct payment</h2>
+  <p class="small">Confirm the deposit in your bank first. Select the paid card, record the customer and reference, then the order page will show the card and a WhatsApp link.</p>
+  <form method="get" class="form-grid"><label class="field"><span>Find card username or ISP</span><input class="input" name="q" value="{{ q }}" placeholder="Search available stock"></label><div style="align-self:end"><button class="btn ghost" type="submit">Search</button></div></form>
+</section>
+<div class="card tr"><table><tr><th>Username</th><th>Package</th><th>ISP</th><th>Price</th><th>Action</th></tr>
+{% for c in cards %}<tr><td class="mono">{{ c.username }}</td><td>{{ c.package.name_en|default:c.package.name }} · {{ c.package.data_gb }} GB</td><td>{{ c.isp.name }}</td><td>{{ c.price_afn|money_lang:'en' }} AFN</td><td><a class="btn sm" href="{% url 'manage_manual_sale' c.pk %}">Record payment &amp; deliver</a></td></tr>
+{% empty %}<tr><td colspan="5" class="small">No matching available cards.</td></tr>{% endfor %}</table></div>
+<p class="small">Showing up to 200 available cards. Use search to find a specific card or provider.</p>
+{% endblock %}
