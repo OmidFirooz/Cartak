@@ -1,13 +1,53 @@
 {% extends 'shop/base.html' %}{% load fa ui %}
-{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Manual card delivery{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}FMFB &amp; manual delivery{% endblock %}
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='manual' %}
-<section class="card"><h2 class="section-title">Deliver after a direct payment</h2>
-  <p class="small">Confirm the deposit in your bank first. Select the paid card, record the customer and reference, then the order page will show the card and a WhatsApp link.</p>
-  <form method="get" class="form-grid"><label class="field"><span>Find card username or ISP</span><input class="input" name="q" value="{{ q }}" placeholder="Search available stock"></label><div style="align-self:end"><button class="btn ghost" type="submit">Search</button></div></form>
-</section>
-<div class="card tr"><table><tr><th>Username</th><th>Package</th><th>ISP</th><th>Price</th><th>Action</th></tr>
-{% for c in cards %}<tr><td class="mono">{{ c.username }}</td><td>{{ c.package.name_en|default:c.package.name }} · {{ c.package.data_gb }} GB</td><td>{{ c.isp.name }}</td><td>{{ c.price_afn|money_lang:'en' }} AFN</td><td><a class="btn sm" href="{% url 'manage_manual_sale' c.pk %}">Record payment &amp; deliver</a></td></tr>
-{% empty %}<tr><td colspan="5" class="small">No matching available cards.</td></tr>{% endfor %}</table></div>
-<p class="small">Showing up to 200 available cards. Use search to find a specific card or provider.</p>
+<div class="settings-grid">
+  <form method="post" class="card">{% csrf_token %}
+    <div class="card-title">Instant Issue by ISP &amp; Package</div>
+    <p class="small" style="margin-top:0">Verify the FMFB or bank deposit first. The system assigns the next available card automatically.</p>
+    <div class="form-grid">
+      <label class="field"><span>ISP / provider</span><select class="input" name="isp" required>{% for i in isps %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Package</span><select class="input" name="package" required>{% for p in packages %}<option value="{{ p.id }}">{{ p.name_en|default:p.name }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="form-grid">
+      <label class="field"><span>Customer phone</span><input class="input mono" type="tel" name="phone" placeholder="0791234567" required></label>
+      <label class="field"><span>Payment method</span><select class="input" name="method" required>{% for m in methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="form-grid">
+      <label class="field"><span>Amount received (AFN)</span><input class="input" type="number" name="amount" min="1" step="1" required></label>
+      <label class="field"><span>Bank reference (optional)</span><input class="input mono" name="reference" maxlength="100"></label>
+    </div>
+    <label class="check-field"><input type="checkbox" name="confirmed_payment" required> I verified the payment arrived in my bank account.</label>
+    <button class="btn" type="submit">Record paid sale &amp; get card</button>
+  </form>
+
+  <div class="card">
+    <div class="card-title">Available Stock Quick Reference</div>
+    {% for a in avail_pairs %}<div class="kv"><span><b>{{ a.isp__name }}</b> · {{ a.package__name_en|default:a.package__name }}</span><b>{{ a.price_afn|money_lang:'en' }} AFN ({{ a.left }} left)</b></div>
+    {% empty %}<p class="small">No available cards in stock.</p>{% endfor %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px">
+    <div class="card-title" style="margin:0">Or pick a specific card by Username / Sr.No</div>
+    <form method="get" style="display:flex;gap:8px"><input class="input" name="q" value="{{ q }}" placeholder="Search username, Sr.No, or ISP" style="max-width:260px"><button class="btn ghost sm" type="submit">Search</button></form>
+  </div>
+  <div class="tr">
+    <table>
+      <tr><th>Username</th><th>Sr.No</th><th>Package</th><th>ISP</th><th>Price</th><th>Action</th></tr>
+      {% for c in cards %}
+      <tr>
+        <td class="mono">{{ c.username }}</td>
+        <td class="mono">{{ c.serial_number|default:'—' }}</td>
+        <td>{{ c.package.name_en|default:c.package.name }} · {{ c.package.data_gb }} GB</td>
+        <td>{{ c.isp.name }}</td>
+        <td>{{ c.price_afn|money_lang:'en' }} AFN</td>
+        <td><a class="btn sm" href="{% url 'manage_manual_sale' c.pk %}">Issue this card</a></td>
+      </tr>
+      {% empty %}<tr><td colspan="6" class="small">No matching available cards.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
 {% endblock %}

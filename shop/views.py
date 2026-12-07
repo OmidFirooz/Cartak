@@ -3,7 +3,7 @@ import io
 import json
 import logging
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.contrib import messages
@@ -13,9 +13,10 @@ from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -50,7 +51,7 @@ def home(request, error='', form=None):
     offers = list(Card.objects.filter(status=Card.AVAILABLE, package__is_active=True, isp__is_active=True)
                   .values('package_id', 'package__name', 'package__name_en', 'package__name_ps',
                           'package__data_gb', 'isp_id', 'isp__name', 'price_afn').annotate(left=Count('id'))
-                  .order_by('package__sort_order', 'package__data_gb', 'isp__name', 'price_afn'))
+                  .order_by('package__sort_order', 'package__data_gb', 'price_afn', 'isp__name'))
     filtered_offers = []
     for offer in offers:
         fee = int((Decimal(offer['price_afn']) * gateway_fee / 100).quantize(Decimal('1')))
@@ -67,7 +68,7 @@ def home(request, error='', form=None):
     packages_by_id = Package.objects.in_bulk(package_ids)
     for offer in offers:
         offer['pkg'] = packages_by_id[offer['package_id']]
-    packages = Package.objects.filter(pk__in={o['package_id'] for o in offers}, is_active=True)
+    packages = Package.objects.filter(pk__in=package_ids, is_active=True)
     isps = sorted({(o['isp_id'], o['isp__name']) for o in offers}, key=lambda x: x[1].casefold())
     return render(request, 'shop/home.html', {'offers': offers, 'packages': packages, 'isps': isps,
                                                'error': error, 'form': form or {}})
@@ -88,6 +89,7 @@ def order_create(request):
     return redirect(order.pay_url)
 
 
+@never_cache
 def order_detail(request, code):
     order = get_object_or_404(Order.objects.select_related('package', 'isp'), code=code)
     card = order.card if order.status == Order.PAID else None
@@ -123,7 +125,7 @@ def webhook(request):
     except ValueError:
         return JsonResponse({'ok': False}, status=400)
     status, outcome = services.handle_webhook(payload, raw)
-    log.info('hesab webhook user_id=%s -> %s', payload.get('user_id'), outcome)
+    log.info('hesab webhook outcome=%s', outcome)
     return JsonResponse({'ok': status == 200, 'outcome': outcome}, status=status)
 
 
@@ -196,14 +198,36 @@ def _period(days):
 def dashboard(request):
     services.expire_stale_orders()
     cfg = SiteConfig.get()
-    counts = dict(Card.objects.filter(status=Card.AVAILABLE).values_list('package_id').annotate(n=Count('id')))
-    stock = [{'p': p, 'left': counts.get(p.id, 0), 'low': counts.get(p.id, 0) <= cfg.low_stock} for p in Package.objects.filter(is_active=True)]
+
+    avail_map = {
+        (row['isp_id'], row['package_id']): row['n']
+        for row in Card.objects.filter(status=Card.AVAILABLE).values('isp_id', 'package_id').annotate(n=Count('id'))
+    }
+    seen_pairs = set(
+        Card.objects.filter(package__is_active=True, isp__is_active=True)
+        .values_list('isp_id', 'isp__name', 'package_id', 'package__name', 'package__name_en', 'package__sort_order', 'package__data_gb')
+        .distinct()
+    )
+    scale_max = max(cfg.low_stock * 3, 30)
+    stock_rows = []
+    for isp_id, isp_name, pkg_id, pkg_fa, pkg_en, sort_order, data_gb in seen_pairs:
+        left = avail_map.get((isp_id, pkg_id), 0)
+        stock_rows.append({
+            'isp_name': isp_name,
+            'pkg_name': pkg_en or pkg_fa,
+            'left': left,
+            'low': left <= cfg.low_stock,
+            'pct': min(100, int(round(left * 100 / scale_max))),
+            '_sort': (sort_order, data_gb, isp_name.casefold()),
+        })
+    stock_rows.sort(key=lambda x: x['_sort'])
+
     owed_total = Card.objects.aggregate(s=Sum('cost_afn'))['s'] or 0
     paid_to = ProviderPayment.objects.aggregate(s=Sum('amount_afn'))['s'] or 0
     database_engine = settings.DATABASES['default']['ENGINE']
     database_name = settings.DATABASES['default']['NAME']
     database_label = ('TiDB · %s' % database_name) if 'tidb' in database_engine else ('SQLite (local only)' if 'sqlite' in database_engine else 'External database')
-    ctx = {'today': _period(1), 'week': _period(7), 'month': _period(30), 'stock': stock,
+    ctx = {'today': _period(1), 'week': _period(7), 'month': _period(30), 'stock': stock_rows,
            'attention': Order.objects.filter(status=Order.ATTENTION).count(),
            'pending': Order.objects.filter(status=Order.PENDING, expires_at__gt=timezone.now()).count(),
            'owed': owed_total - paid_to, 'owed_total': owed_total, 'paid_to': paid_to,
@@ -217,12 +241,29 @@ def dashboard(request):
 def orders(request):
     st = request.GET.get('s', '')
     q = request.GET.get('q', '').strip()
-    qs = Order.objects.select_related('package', 'isp')
+    qs = Order.objects.select_related('package', 'isp').prefetch_related('cards')
     if st in dict(Order.STATUS):
         qs = qs.filter(status=st)
     if q:
-        qs = qs.filter(phone__contains=services.digits(q)) if services.digits(q).isdigit() else qs.none()
-    return render(request, 'shop/manage/orders.html', {'orders': qs[:150], 's': st, 'q': q, 'statuses': Order.STATUS})
+        dq = services.digits(q)
+        cond = (
+            Q(transaction_id__icontains=q)
+            | Q(code__icontains=q)
+            | Q(cards__username__icontains=q)
+            | Q(cards__serial_number__icontains=q)
+        )
+        if dq.isdigit():
+            cond |= Q(phone__contains=dq)
+            num = int(dq)
+            if num > 1000:
+                cond |= Q(pk=num - 1000)
+        elif q.startswith('#') and q[1:].isdigit() and int(q[1:]) > 1000:
+            cond |= Q(pk=int(q[1:]) - 1000)
+        qs = qs.filter(cond).distinct()
+    return render(request, 'shop/manage/orders.html', {
+        'orders': qs[:150], 's': st, 'q': q, 'statuses': Order.STATUS,
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
+    })
 
 
 @staff_required
@@ -252,28 +293,51 @@ def order_manage(request, pk):
     return render(request, 'shop/manage/order.html', {
         'order': order, 'card': order.card, 'events': order.events.all()[:10],
         'manual_sale': order.note.startswith('Manual payment;'),
+        'order_link': '%s/o/%s/' % (settings.SITE_URL, order.code),
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
     })
 
 
 @staff_required
 def stock(request):
     cfg = SiteConfig.get()
+    isp_filter = request.GET.get('isp', '').strip()
+    avail_filter = request.GET.get('f', '').strip()
     grouped = {}
-    for pid, isp_id, price, cost, st, n in Card.objects.values_list('package_id', 'isp_id', 'price_afn', 'cost_afn', 'status').annotate(n=Count('id')):
+    cards_qs = Card.objects.all()
+    if isp_filter.isdigit():
+        cards_qs = cards_qs.filter(isp_id=int(isp_filter))
+    for pid, isp_id, price, cost, st, n in cards_qs.values_list('package_id', 'isp_id', 'price_afn', 'cost_afn', 'status').annotate(n=Count('id')):
         grouped.setdefault((pid, isp_id, price, cost), {})[st] = n
     packages_by_id = Package.objects.in_bulk({key[0] for key in grouped})
     isps_by_id = ISP.objects.in_bulk({key[1] for key in grouped})
-    rows = [{'p': packages_by_id[pid], 'isp': isps_by_id[isp_id].name, 'price': price, 'cost': cost, 'c': counts}
-            for (pid, isp_id, price, cost), counts in grouped.items()]
+    rows = []
+    for (pid, isp_id, price, cost), counts in grouped.items():
+        avail = counts.get(Card.AVAILABLE, 0)
+        if avail_filter == 'in' and avail <= cfg.low_stock:
+            continue
+        if avail_filter == 'low' and not (0 < avail <= cfg.low_stock):
+            continue
+        if avail_filter == 'zero' and avail != 0:
+            continue
+        rows.append({'p': packages_by_id[pid], 'isp': isps_by_id[isp_id].name, 'price': price, 'cost': cost, 'c': counts})
     rows.sort(key=lambda r: (r['p'].sort_order, r['p'].data_gb, r['isp'].casefold(), r['price'], r['cost']))
-    return render(request, 'shop/manage/stock.html', {'rows': rows, 'low': cfg.low_stock, 'batches': Batch.objects.annotate(n=Count('cards'))[:15]})
+    return render(request, 'shop/manage/stock.html', {
+        'rows': rows, 'low': cfg.low_stock,
+        'isps': ISP.objects.all(), 'isp_filter': isp_filter, 'avail_filter': avail_filter,
+        'batches': Batch.objects.annotate(n=Count('cards'))[:15],
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
+    })
 
 
 @staff_required
 def import_cards(request):
     packages = Package.objects.all()
     isps = ISP.objects.filter(is_active=True)
-    ctx = {'packages': packages, 'isps': isps, 'text': '', 'pkg': '', 'isp': '', 'price': '', 'cost': '', 'label': ''}
+    fee_pct = SiteConfig.get().gateway_fee_percent
+    ctx = {'packages': packages, 'isps': isps, 'fee_pct': fee_pct,
+           'text': '', 'pkg': '', 'isp': '', 'price': '', 'cost': '', 'label': '',
+           'attention': Order.objects.filter(status=Order.ATTENTION).count()}
     if request.method == 'POST':
         text, pkg_id, label = request.POST.get('text', ''), request.POST.get('package', ''), request.POST.get('label', '').strip()
         csv_file = request.FILES.get('csv_file')
@@ -283,12 +347,17 @@ def import_cards(request):
                     raise ValueError('CSV file must be 180 KB or smaller.')
                 reader = csv.DictReader(io.StringIO(csv_file.read().decode('utf-8-sig')))
                 headers = {str(key or '').strip().lower(): key for key in (reader.fieldnames or [])}
-                if 'username' not in headers or 'password' not in headers:
-                    raise ValueError('CSV needs a header row with username,password columns.')
-                text = '\n'.join('%s %s' % (
-                    str(row.get(headers['username']) or '').strip(),
-                    str(row.get(headers['password']) or '').strip(),
-                ) for row in reader if row.get(headers['username']) or row.get(headers['password']))
+                sr_key = headers.get('serial_number') or headers.get('sr_no') or headers.get('serial')
+                if 'username' not in headers or 'password' not in headers or not sr_key:
+                    raise ValueError('CSV needs a header row with username,password,serial_number columns.')
+                lines = []
+                for row in reader:
+                    u = str(row.get(headers['username']) or '').strip()
+                    p = str(row.get(headers['password']) or '').strip()
+                    sr = str(row.get(sr_key) or '').strip()
+                    if u or p or sr:
+                        lines.append('%s %s %s' % (u, p, sr))
+                text = '\n'.join(lines)
             except (UnicodeDecodeError, csv.Error, ValueError) as exc:
                 messages.error(request, str(exc) or 'Could not read the CSV file. Save it as UTF-8 CSV and try again.')
                 ctx.update(text=request.POST.get('text', ''), pkg=pkg_id, label=label,
@@ -309,12 +378,11 @@ def import_cards(request):
             try:
                 isp = isps.get(pk=isp_id, is_active=True)
                 price, cost = int(services.digits(raw_price)), int(services.digits(raw_cost))
-                fee = int((Decimal(price) * SiteConfig.get().gateway_fee_percent / 100).quantize(Decimal('1')))
-                if (price < 1 or price > 2147483647
-                        or cost < 0 or cost > 2147483647 or price - cost - fee <= 0):
+                fee = int((Decimal(price) * fee_pct / 100).quantize(Decimal('1')))
+                if price < 1 or price > 2147483647 or cost < 0 or cost > 2147483647 or price - cost - fee <= 0:
                     raise ValueError
             except (ValueError, ISP.DoesNotExist):
-                messages.error(request, 'Select an active ISP and enter valid prices. Customer price must be higher than your cost plus the estimated HesabPay fee, so each sale earns money.')
+                messages.error(request, 'Select an active ISP and enter valid prices. Customer price must exceed cost + HesabPay fee.')
                 return render(request, 'shop/manage/import.html', ctx)
             if request.POST.get('act') == 'import':
                 try:
@@ -329,13 +397,63 @@ def import_cards(request):
 
 @staff_required
 def manual_sales(request):
+    methods = ('FMFB bank transfer', 'Azizi Bank', 'Pashtany Bank', 'AfPay', 'Other bank')
+    if request.method == 'POST':
+        isp_id = request.POST.get('isp', '').strip()
+        pkg_id = request.POST.get('package', '').strip()
+        phone = services.normalize_phone(request.POST.get('phone', ''))
+        method = request.POST.get('method', '')
+        reference = request.POST.get('reference', '').strip()[:100]
+        try:
+            amount = int(services.digits(request.POST.get('amount', '')))
+        except (TypeError, ValueError):
+            amount = 0
+        if not phone:
+            messages.error(request, 'Enter a valid customer phone number.')
+        elif method not in methods:
+            messages.error(request, 'Select the bank or payment method.')
+        elif request.POST.get('confirmed_payment') != 'on':
+            messages.error(request, 'Confirm that you verified the transfer in your bank account.')
+        else:
+            try:
+                with transaction.atomic():
+                    locked = Card.objects.select_for_update().select_related('package', 'isp').filter(
+                        status=Card.AVAILABLE, isp_id=isp_id, package_id=pkg_id).order_by('id').first()
+                    if not locked:
+                        raise Card.DoesNotExist
+                    if amount != locked.price_afn:
+                        messages.error(request, 'Amount received (%s AFN) must match the card price (%s AFN).' % (amount, locked.price_afn))
+                        return redirect('manage_manual_sales')
+                    now = timezone.now()
+                    order = Order.objects.create(
+                        package=locked.package, isp=locked.isp, phone=phone,
+                        price_afn=locked.price_afn, cost_afn=locked.cost_afn,
+                        status=Order.PAID, sender_account=method[:30],
+                        expires_at=now, paid_at=now,
+                        note=('Manual payment; method: %s%s' % (
+                            method, '; reference: ' + reference if reference else ''))[:300],
+                        ip=client_ip(request) or None,
+                    )
+                    locked.status, locked.order, locked.sold_at = Card.SOLD, order, now
+                    locked.save(update_fields=['status', 'order', 'sold_at'])
+                messages.success(request, 'Manual sale recorded. Card credentials are ready to send.')
+                return redirect('manage_order', pk=order.pk)
+            except (Card.DoesNotExist, ValueError):
+                messages.error(request, 'No available card found for that ISP and package.')
+
     q = request.GET.get('q', '').strip()
     cards = Card.objects.filter(status=Card.AVAILABLE).select_related('package', 'isp')
     if q:
-        cards = cards.filter(Q(username__icontains=q) | Q(isp__name__icontains=q)
+        cards = cards.filter(Q(username__icontains=q) | Q(serial_number__icontains=q) | Q(isp__name__icontains=q)
                              | Q(package__name__icontains=q) | Q(package__name_en__icontains=q))
+    avail_pairs = list(Card.objects.filter(status=Card.AVAILABLE)
+                       .values('isp_id', 'isp__name', 'package_id', 'package__name', 'package__name_en', 'price_afn')
+                       .annotate(left=Count('id')).order_by('isp__name', 'package__data_gb'))
     return render(request, 'shop/manage/manual_sales.html', {
-        'cards': cards.order_by('package__data_gb', 'isp__name', 'id')[:200], 'q': q,
+        'cards': cards.order_by('package__data_gb', 'isp__name', 'id')[:200],
+        'q': q, 'methods': methods, 'avail_pairs': avail_pairs,
+        'isps': ISP.objects.filter(is_active=True), 'packages': Package.objects.filter(is_active=True),
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
     })
 
 
@@ -381,7 +499,10 @@ def manual_sale(request, card_id):
                 return redirect('manage_manual_sales')
             messages.success(request, 'Manual sale recorded. Confirmed card details are on the order page.')
             return redirect('manage_order', pk=order.pk)
-    return render(request, 'shop/manage/manual_sale.html', {'card': card, 'methods': methods})
+    return render(request, 'shop/manage/manual_sale.html', {
+        'card': card, 'methods': methods,
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
+    })
 
 
 @staff_required
@@ -395,19 +516,32 @@ def manage_settings(request):
         except (TypeError, ValueError):
             selected = None
     if request.method == 'POST':
-        from decimal import Decimal, InvalidOperation
         action = request.POST.get('action')
-        if action == 'site':
+        if action == 'operations':
+            cfg = SiteConfig.get()
+            try:
+                low_stock = int(services.digits(request.POST.get('low_stock', cfg.low_stock)))
+                fee_pct = Decimal(services.digits(request.POST.get('gateway_fee_percent', cfg.gateway_fee_percent)))
+                if low_stock < 0 or low_stock > 10000 or fee_pct < 0 or fee_pct >= 100:
+                    raise ValueError
+                cfg.low_stock = low_stock
+                cfg.gateway_fee_percent = fee_pct
+                cfg.whatsapp = request.POST.get('whatsapp', '').strip()[:20]
+                cfg.save()
+                messages.success(request, 'Operations & gateway fee settings saved.')
+                return redirect('manage_settings')
+            except (ValueError, InvalidOperation):
+                messages.error(request, 'Enter a valid low-stock threshold and gateway fee percentage (0–99.99).')
+        elif action == 'site':
             cfg = SiteConfig.get()
             for field, limit in (('shop_name', 60), ('shop_name_en', 60), ('shop_name_ps', 60),
                                  ('support_text', 200), ('support_text_en', 200), ('support_text_ps', 200),
                                  ('notice', 200), ('notice_en', 200), ('notice_ps', 200)):
                 setattr(cfg, field, request.POST.get(field, '').strip()[:limit])
-            cfg.whatsapp = request.POST.get('whatsapp', '').strip()[:20]
             cfg.save()
             messages.success(request, 'Public site text saved.')
             return redirect('manage_settings')
-        if action == 'package':
+        elif action == 'package':
             try:
                 name = request.POST.get('name', '').strip()
                 name_en = request.POST.get('name_en', '').strip()
@@ -437,7 +571,10 @@ def manage_settings(request):
                 selected.delete()
                 messages.success(request, 'Package deleted.')
             return redirect('manage_settings')
-    return render(request, 'shop/manage/settings.html', {'packages': packages, 'selected': selected})
+    return render(request, 'shop/manage/settings.html', {
+        'packages': packages, 'selected': selected,
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
+    })
 
 
 @staff_required
@@ -446,18 +583,18 @@ def provider_payments(request):
 
 
 def _isp_summary(isp):
-    stock = isp.cards.aggregate(count=Count('id'), cost=Sum('cost_afn'))
+    stock_agg = isp.cards.aggregate(count=Count('id'), cost=Sum('cost_afn'))
     sales = isp.orders.filter(status=Order.PAID).aggregate(count=Count('id'), revenue=Sum('price_afn'), cost=Sum('cost_afn'))
     paid = isp.payments.aggregate(total=Sum('amount_afn'))['total'] or 0
     return {
-        'stock_count': stock['count'] or 0,
+        'stock_count': stock_agg['count'] or 0,
         'available': isp.cards.filter(status=Card.AVAILABLE).count(),
-        'purchase_total': stock['cost'] or 0,
+        'purchase_total': stock_agg['cost'] or 0,
         'sold_count': sales['count'] or 0,
         'sales_total': sales['revenue'] or 0,
         'sold_cost': sales['cost'] or 0,
         'paid_total': paid,
-        'owed': (stock['cost'] or 0) - paid,
+        'owed': (stock_agg['cost'] or 0) - paid,
     }
 
 
@@ -489,10 +626,11 @@ def manage_isps(request):
             isp.save()
             messages.success(request, 'ISP saved.')
             return redirect('manage_isps')
-    rows = []
-    for isp in ISP.objects.all():
-        rows.append({'isp': isp, **_isp_summary(isp)})
-    return render(request, 'shop/manage/isps.html', {'rows': rows, 'selected': selected, 'values': values})
+    rows = [{'isp': isp, **_isp_summary(isp)} for isp in ISP.objects.all()]
+    return render(request, 'shop/manage/isps.html', {
+        'rows': rows, 'selected': selected, 'values': values,
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
+    })
 
 
 @staff_required
@@ -519,4 +657,5 @@ def isp_detail(request, pk):
     return render(request, 'shop/manage/isp_detail.html', {
         'isp': isp, 'summary': summary, 'package_sales': package_sales,
         'payments': isp.payments.all()[:100],
+        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
     })

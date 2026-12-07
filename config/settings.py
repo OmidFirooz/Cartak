@@ -28,9 +28,11 @@ if not SECRET_KEY:
     raise RuntimeError('SECRET_KEY در فایل .env تنظیم نشده است.')
 
 _RENDER_HOST = env('RENDER_EXTERNAL_HOSTNAME', '').strip()
-_DEFAULT_HOSTS = ','.join(([_RENDER_HOST] if _RENDER_HOST else []) + ['localhost', '127.0.0.1'])
+_VERCEL = env_bool('VERCEL')
+_PUBLIC_HOST = _RENDER_HOST or env('VERCEL_PROJECT_PRODUCTION_URL', '') or env('VERCEL_URL', '')
+_DEFAULT_HOSTS = ','.join(filter(None, [_PUBLIC_HOST, env('VERCEL_URL'), 'localhost', '127.0.0.1']))
 ALLOWED_HOSTS = [h.strip() for h in env('ALLOWED_HOSTS', _DEFAULT_HOSTS).split(',') if h.strip()]
-SITE_URL = env('SITE_URL', ('https://' + _RENDER_HOST) if _RENDER_HOST else 'http://localhost:8000').rstrip('/')
+SITE_URL = env('SITE_URL', ('https://' + _PUBLIC_HOST) if _PUBLIC_HOST else 'http://localhost:8000').rstrip('/')
 CSRF_TRUSTED_ORIGINS = [SITE_URL] if SITE_URL.startswith('https://') else []
 
 # کلید رمزگذاری رمز کارت‌ها (Fernet، ۳۲ بایت base64). اگر داده نشود از SECRET_KEY ساخته می‌شود.
@@ -43,6 +45,10 @@ ADMIN_PATH = env('ADMIN_PATH', 'admin-panel').strip('/')
 HESAB_MODE = env('HESAB_MODE', 'mock')
 HESAB_API_KEY = env('HESAB_API_KEY', '')
 HESAB_BASE = env('HESAB_BASE_URL') or {'sandbox': 'https://api-sandbox.hesab.com', 'live': 'https://api.hesab.com'}.get(HESAB_MODE, '')
+if HESAB_MODE not in ('mock', 'sandbox', 'live'):
+    raise RuntimeError('Invalid HESAB_MODE.')
+if HESAB_MODE == 'live' and (DEBUG or not SITE_URL.startswith('https://')):
+    raise RuntimeError('Live checkout requires DEBUG=0 and an HTTPS SITE_URL.')
 if HESAB_MODE in ('sandbox', 'live') and not HESAB_API_KEY:
     raise RuntimeError('HESAB_API_KEY برای حالت %s لازم است.' % HESAB_MODE)
 if HESAB_MODE == 'mock' and not DEBUG and not env_bool('ALLOW_MOCK_IN_PRODUCTION', False):
@@ -95,8 +101,8 @@ if _TIDB_HOST:
     }}
     if not all(DATABASES['default'][key] for key in ('NAME', 'USER', 'PASSWORD')):
         raise RuntimeError('TIDB_DB_NAME, TIDB_USER, and TIDB_PASSWORD are required when TIDB_HOST is set.')
-elif _RENDER_HOST or env_bool('RENDER', False):
-    raise RuntimeError('Configure the persistent TiDB connection (TIDB_HOST, TIDB_DB_NAME, TIDB_USER, TIDB_PASSWORD) before starting Cartak on Render.')
+elif _VERCEL or _RENDER_HOST or env_bool('RENDER', False):
+    raise RuntimeError('Configure the persistent TiDB connection (TIDB_HOST, TIDB_DB_NAME, TIDB_USER, TIDB_PASSWORD) before starting the hosted app.')
 else:
     DATABASES = {'default': {
         'ENGINE': 'django.db.backends.sqlite3', 'NAME': env('DB_PATH', str(BASE_DIR / 'db.sqlite3')),
@@ -126,6 +132,9 @@ STORAGES = {
 }
 CACHES = {'default': {'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
                       'LOCATION': str(BASE_DIR / 'cache'), 'TIMEOUT': 3600}}
+
+if _VERCEL:
+    CACHES['default'] = {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'cartak_cache'}
 
 # امنیت
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14

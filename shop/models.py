@@ -116,6 +116,7 @@ class Card(models.Model):
     cost_afn = models.PositiveIntegerField('قیمت خرید کارت (افغانی)', default=0)
     batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True, related_name='cards', verbose_name='دسته')
     username = models.CharField('نام کاربری', max_length=40, unique=True)
+    serial_number = models.CharField('شماره سریال', max_length=40, blank=True, default='', db_index=True)
     password_enc = models.TextField(editable=False, default='')
     status = models.CharField('وضعیت', max_length=10, choices=STATUS, default=AVAILABLE, db_index=True)
     order = models.ForeignKey('Order', on_delete=models.SET_NULL, null=True, blank=True, related_name='cards')
@@ -125,7 +126,10 @@ class Card(models.Model):
     class Meta:
         verbose_name = 'کارت'
         verbose_name_plural = 'کارت‌ها'
-        indexes = [models.Index(fields=['package', 'status']), models.Index(fields=['isp', 'package', 'status'], name='shop_card_isp_pack_status')]
+        indexes = [
+            models.Index(fields=['package', 'status']),
+            models.Index(fields=['isp', 'package', 'status'], name='shop_card_isp_pack_status'),
+        ]
 
     def __str__(self):
         return self.username

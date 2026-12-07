@@ -182,6 +182,10 @@ def handle_webhook(payload, raw_text):
         ev.outcome = 'bad-signature'; ev.save(update_fields=['outcome'])
         return 400, ev.outcome
     ev.verified = True
+    if payload.get('type') == 'webhook.validation' or payload.get('test') is True:
+        ev.outcome = 'validation'
+        ev.save()
+        return 200, ev.outcome
     order = Order.objects.filter(code=str(payload.get('user_id') or '')).first()
     ev.order = order
     if not order:
@@ -194,13 +198,17 @@ def handle_webhook(payload, raw_text):
         amount = Decimal(str(payload.get('amount')))
     except (InvalidOperation, TypeError):
         amount = None
-    if amount is None or amount != Decimal(order.price_afn):
+    if amount is None or not amount.is_finite() or amount != Decimal(order.price_afn):
         Order.objects.filter(pk=order.pk).exclude(status=Order.PAID).update(
             status=Order.ATTENTION, note='مبلغ پرداخت‌شده (%s) با قیمت سفارش (%s) یکی نیست.' % (payload.get('amount'), order.price_afn))
         ev.outcome = 'amount-mismatch'; ev.save()
         return 200, ev.outcome
     tx = str(payload.get('transaction_id') or '')
-    if tx and Order.objects.filter(transaction_id=tx).exclude(pk=order.pk).exists():
+    if not tx.strip() or len(tx) > 64:
+        ev.outcome = 'invalid-transaction'
+        ev.save()
+        return 400, ev.outcome
+    if Order.objects.filter(transaction_id=tx).exclude(pk=order.pk).exists():
         ev.outcome = 'duplicate-transaction-other-order'; ev.save()
         return 200, ev.outcome
     try:
@@ -214,30 +222,36 @@ def handle_webhook(payload, raw_text):
 
 # ───────────────────────── ورود دسته‌ای کارت ─────────────────────────
 def parse_cards(text):
-    """هر خط: نام‌کاربری و رمز (۴ تا ۱۲ رقم یا حرف) با فاصله/کاما/;/:/|/تب. → (valid, invalid_lines)."""
+    """هر خط: نام‌کاربری، رمز و شماره سریال با فاصله/کاما/;/:/|/تب. → (valid, invalid_lines)."""
     valid, invalid = [], []
     for line in digits(text).splitlines():
         line = line.strip()
         if not line:
             continue
         parts = [p for p in re.split(r'[\s,;:|\t]+', line) if p]
-        if len(parts) == 2 and all(re.fullmatch(r'[A-Za-z0-9]{3,20}', p) for p in parts):
-            valid.append((parts[0], parts[1]))
+        if (
+            len(parts) == 3
+            and re.fullmatch(r'[A-Za-z0-9._-]{3,40}', parts[0])
+            and re.fullmatch(r'[A-Za-z0-9._-]{3,40}', parts[1])
+            and re.fullmatch(r'[A-Za-z0-9._-]{2,40}', parts[2])
+        ):
+            valid.append((parts[0], parts[1], parts[2]))
         else:
-            invalid.append(line[:60])
+            invalid.append(line[:80])
     return valid, invalid
 
 
 def preview_import(text):
     valid, invalid = parse_cards(text)
     seen, ok, dup_in_paste = set(), [], []
-    for u, p in valid:
+    for u, p, sr in valid:
         if u in seen:
             dup_in_paste.append(u)
         else:
-            seen.add(u); ok.append((u, p))
-    existing = set(Card.objects.filter(username__in=[u for u, _ in ok]).values_list('username', flat=True))
-    fresh = [(u, p) for u, p in ok if u not in existing]
+            seen.add(u)
+            ok.append((u, p, sr))
+    existing = set(Card.objects.filter(username__in=[u for u, _, _ in ok]).values_list('username', flat=True))
+    fresh = [(u, p, sr) for u, p, sr in ok if u not in existing]
     return {'fresh': fresh, 'dup_db': sorted(existing), 'dup_paste': dup_in_paste, 'invalid': invalid}
 
 
@@ -247,8 +261,8 @@ def import_cards(package, text, label, isp, price_afn, cost_afn):
         raise ShopError('No new cards to import.')
     with transaction.atomic():
         batch = Batch.objects.create(label=label or 'دسته')
-        for u, p in pv['fresh']:
-            c = Card(package=package, batch=batch, username=u,
+        for u, p, sr in pv['fresh']:
+            c = Card(package=package, batch=batch, username=u, serial_number=sr,
                      isp=isp, price_afn=price_afn, cost_afn=cost_afn)
             c.password = p
             c.save()

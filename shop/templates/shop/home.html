@@ -9,7 +9,7 @@
 </nav>{% endblock %}
 {% block body %}
 <main class="landing">
-  <section class="hero home-hero" aria-labelledby="hero-title">
+  <section class="hero-grid" aria-labelledby="hero-title">
     <div class="hero-copy">
       <span class="hero-kicker"><i></i>Cartak</span>
       {% if ui_lang == 'en' %}
@@ -25,14 +25,48 @@
         <p>شرکت و بسته را انتخاب کنید، امن پرداخت کنید و کارت‌تان را آنلاین بگیرید.</p>
         <a class="hero-cta" href="#shop">دیدن بسته‌های موجود <span aria-hidden="true">↓</span></a>
       {% endif %}
-      <div class="steps" id="how-it-works" aria-label="{% if ui_lang == 'en' %}Three quick steps{% elif ui_lang == 'ps' %}درې اسانه ګامونه{% else %}سه مرحلهٔ ساده{% endif %}">
+      <div class="steps" id="how-it-works">
         {% if ui_lang == 'en' %}<span><b>01</b>Choose a package</span><span><b>02</b>Pay securely</span><span><b>03</b>Get your card</span>
         {% elif ui_lang == 'ps' %}<span><b>۰۱</b>بسته وټاکئ</span><span><b>۰۲</b>خوندي تادیه</span><span><b>۰۳</b>کارت ترلاسه کړئ</span>
         {% else %}<span><b>۰۱</b>انتخاب بسته</span><span><b>۰۲</b>پرداخت امن</span><span><b>۰۳</b>دریافت کارت</span>{% endif %}
       </div>
     </div>
-    <div class="hero-art"><img src="{% static 'shop/img/cartak-hero.jpg' %}" width="1280" height="732" alt="{% if ui_lang == 'en' %}Afghan customers using mobile internet, connected by a flowing ribbon{% elif ui_lang == 'ps' %}افغان پېرودونکي د موبایل انټرنېټ کاروي او د رنګینو پټو له لارې نښلول شوي دي{% else %}مشتریان افغان در حال استفاده از انترنت موبایل، در مسیر یک نوار پیوسته{% endif %}" fetchpriority="high">
-      <div class="hero-float-card" aria-hidden="true"><img src="{% static 'shop/icons/cartak-mark.svg' %}" alt=""><span class="float-label">{% if ui_lang == 'en' %}CARTAK · DIGITAL PASS{% elif ui_lang == 'ps' %}کارتک · ډیجیټلي کارت{% else %}کارتک · کارت دیجیتال{% endif %}</span><b>{% if ui_lang == 'en' %}Ready to connect{% elif ui_lang == 'ps' %}نښلېدو ته چمتو{% else %}آمادهٔ اتصال{% endif %}</b><i>↗</i></div>
+
+    <!-- Interactive 3D Cartak Card -->
+    <div class="stage-3d" id="stage3d">
+      <div class="card-3d-wrapper is-idle" id="card3dWrap">
+        <div class="card-3d-back"></div>
+        <div class="card-3d" id="card3d">
+          <div class="sheen"></div>
+          <svg class="chevron-bg" viewBox="0 0 120 84" fill="none" aria-hidden="true"><path d="M30 12L78 42L30 72" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="card-3d-top">
+            <span class="card-3d-brand">
+              <svg width="26" height="19" viewBox="0 0 120 84" fill="none" aria-hidden="true">
+                <path d="M18 4C8.059 4 0 12.059 0 22V28.5C6.351 28.5 11.5 33.649 11.5 40C11.5 46.351 6.351 51.5 0 51.5V62C0 71.941 8.059 80 18 80H35.5L74.5 48.2C79.4 44.2 79.4 36.8 74.5 32.8L35.5 4H18Z" fill="#F3F5F1"/>
+                <path d="M48 4L86.5 35.4C90.2 38.4 90.2 44.1 86.5 47.1L48 80H102C111.941 80 120 71.941 120 62V51.5C113.649 51.5 108.5 46.351 108.5 40C108.5 33.649 113.649 28.5 120 28.5V22C120 12.059 111.941 4 102 4H48Z" fill="#F3F5F1"/>
+                <path d="M30 25.5C30 22.8 33 21.1 35.3 22.5L59 37C61.2 38.3 61.2 41.7 59 43L35.3 57.5C33 58.9 30 57.2 30 54.5V25.5Z" fill="#69BDB0"/>
+              </svg>
+              <span>CARTAK</span>
+            </span>
+            <span class="card-3d-price-pill"><span id="cardPrice">{% if offers %}{{ offers.0.price_afn|money_lang:ui_lang }}{% else %}100{% endif %}</span> {{ 'افغانی'|t:ui_lang }}</span>
+          </div>
+          <div class="card-3d-package">
+            <div class="card-3d-gb"><span id="cardGb">{% if offers %}{{ offers.0.package__data_gb|size_lang:ui_lang }}{% else %}3{% endif %}</span> <small>{{ 'گیگ'|t:ui_lang }}</small></div>
+            <span class="card-3d-validity" id="cardValidity">{% if offers %}{{ offers.0.pkg|package_name:ui_lang }}{% else %}3 GB{% endif %}</span>
+          </div>
+          <div class="card-3d-creds-box">
+            <div class="cred-line"><span>{{ 'نام کاربری'|t:ui_lang }}</span><code class="cred-value">cartak01</code></div>
+            <div class="cred-line"><span>{{ 'رمز'|t:ui_lang }}</span><span class="scratch-strip">••••••</span></div>
+          </div>
+          <div class="card-3d-bot">
+            <span class="card-3d-sr">Sr.No: •••••</span>
+            <div class="card-3d-pay-logos" aria-label="HesabPay and FMFB">
+              <img src="{% static 'shop/img/hesabpay.png' %}" alt="HesabPay">
+              <img src="{% static 'shop/img/fmfb.png' %}" alt="FMFB">
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -42,66 +76,132 @@
   <form id="shop" class="shop-panel" method="post" action="{% url 'order_create' %}" autocomplete="off">
     {% csrf_token %}
     <div class="shop-heading">
-      <div><span class="section-kicker">{% if ui_lang == 'en' %}YOUR CONNECTION STARTS HERE{% elif ui_lang == 'ps' %}ستاسو د نښلېدو پیل{% else %}شروع اتصال شما{% endif %}</span>
+      <div>
+        <span class="section-kicker">{% if ui_lang == 'en' %}YOUR CONNECTION STARTS HERE{% elif ui_lang == 'ps' %}ستاسو د نښلېدو پیل{% else %}شروع اتصال شما{% endif %}</span>
         <h3>{% if ui_lang == 'en' %}Choose your internet package{% elif ui_lang == 'ps' %}خپله بسته وټاکئ{% else %}بستهٔ انترنت خود را انتخاب کنید{% endif %}</h3>
       </div>
-      <span class="secure-pill"><span aria-hidden="true">✓</span>{% if ui_lang == 'en' %}Secure checkout{% elif ui_lang == 'ps' %}تادیهٔ خوندي{% else %}پرداخت امن{% endif %}</span>
+      <span class="secure-pill">✓ {% if ui_lang == 'en' %}Secure checkout{% elif ui_lang == 'ps' %}تادیهٔ خوندي{% else %}پرداخت امن{% endif %}</span>
     </div>
-    <div class="form-grid filter-grid">
-      <label class="field"><span>{{ 'فیلتر بسته'|t:ui_lang }}</span><select class="input" id="package-filter"><option value="">{{ 'همه بسته‌ها'|t:ui_lang }}</option>{% for p in packages %}<option value="{{ p.id }}">{{ p|package_name:ui_lang }} · {{ p.data_gb|size_lang:ui_lang }} GB</option>{% endfor %}</select></label>
-      <label class="field"><span>{{ 'فیلتر شرکت مخابراتی'|t:ui_lang }}</span><select class="input" id="isp-filter"><option value="">{{ 'همه شرکت‌ها'|t:ui_lang }}</option>{% for isp in isps %}<option value="{{ isp.0 }}">{{ isp.1 }}</option>{% endfor %}</select></label>
+
+    <div class="filters">
+      <div class="isp-pills" id="isp-pills">
+        <button type="button" class="isp-pill active" data-isp="">{{ 'همه شرکت‌ها'|t:ui_lang }}</button>
+        {% for isp in isps %}<button type="button" class="isp-pill" data-isp="{{ isp.0 }}">{{ isp.1 }}</button>{% endfor %}
+      </div>
+      <select class="pkg-select" id="package-filter" aria-label="{{ 'فیلتر بسته'|t:ui_lang }}">
+        <option value="">{{ 'همه بسته‌ها'|t:ui_lang }}</option>
+        {% for p in packages %}<option value="{{ p.id }}">{{ p|package_name:ui_lang }} · {{ p.data_gb|size_lang:ui_lang }} {{ 'گیگ'|t:ui_lang }}</option>{% endfor %}
+      </select>
     </div>
+
     <div class="pk">
     {% for x in offers %}
-      <label class="offer-card" data-package="{{ x.package_id }}" data-isp="{{ x.isp_id }}"><input type="radio" name="offer" value="{{ x.first_card }}" {% if form.offer == x.first_card|stringformat:'s' %}checked{% endif %} required>
-        <span class="b"><span class="offer-top"><strong>{{ x.package__data_gb|size_lang:ui_lang }} <small>{{ 'گیگ'|t:ui_lang }}</small></strong><span class="offer-arrow" aria-hidden="true">↗</span></span>
-          <span class="plan-name">{{ x.pkg|package_name:ui_lang }}</span>
-          <span class="offer-isp"><i></i>{{ x.isp__name }}</span>
-          <span class="pr">{{ x.price_afn|money_lang:ui_lang }} <small>{{ 'افغانی'|t:ui_lang }}</small></span>
-          <em>{{ 'تعداد موجود:'|t:ui_lang }} {{ x.left|number_lang:ui_lang }}</em>
-        </span></label>
-    {% empty %}<div class="empty-offers"><span aria-hidden="true">⌁</span><p>{{ 'فعلاً بسته‌ای برای فروش نیست.'|t:ui_lang }}</p></div>{% endfor %}
+      <label class="offer-card" data-package="{{ x.package_id }}" data-isp="{{ x.isp_id }}"
+             data-gb="{{ x.package__data_gb|size_lang:ui_lang }}" data-price="{{ x.price_afn }}"
+             data-price-fmt="{{ x.price_afn|money_lang:ui_lang }}" data-isp-name="{{ x.isp__name }}"
+             data-pkg-name="{{ x.pkg|package_name:ui_lang }}">
+        <input type="radio" name="offer" value="{{ x.first_card }}" {% if form.offer == x.first_card|stringformat:'s' or not form.offer and forloop.first %}checked{% endif %} required>
+        <span class="offer-box">
+          <span class="offer-row1">
+            <span class="offer-isp">{{ x.isp__name }}</span>
+            <span class="radio-dot">✓</span>
+          </span>
+          <span class="offer-row2">
+            <strong class="offer-gb">{{ x.package__data_gb|size_lang:ui_lang }} <small>{{ 'گیگ'|t:ui_lang }}</small></strong>
+            <span class="offer-price">{{ x.price_afn|money_lang:ui_lang }} <small>{{ 'افغانی'|t:ui_lang }}</small></span>
+          </span>
+          <span class="offer-row3">
+            <span>{{ x.pkg|package_name:ui_lang }}</span>
+            <span>{{ 'تعداد موجود:'|t:ui_lang }} {{ x.left|number_lang:ui_lang }}</span>
+          </span>
+        </span>
+      </label>
+    {% empty %}<div class="empty-offers"><p>{{ 'فعلاً بسته‌ای برای فروش نیست.'|t:ui_lang }}</p></div>{% endfor %}
     </div>
-    <div class="checkout-fields">
-      <label class="field"><span>{{ 'شمارهٔ موبایل شما (برای پیگیری)'|t:ui_lang }}</span><input class="input" name="phone" type="tel" inputmode="numeric" placeholder="0791234567" value="{{ form.phone }}" required maxlength="16"></label>
-      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button class="btn checkout-btn" type="submit">{% if ui_lang == 'en' %}Continue to HesabPay{% elif ui_lang == 'ps' %}حساب‌پې ته دوام ورکړئ{% else %}ادامه به حساب‌پی{% endif %}<span aria-hidden="true">→</span></button>
-      <p class="checkout-note">{% if ui_lang == 'en' %}Payment is completed on HesabPay’s secure page. Cartak never sees your account details.{% elif ui_lang == 'ps' %}تادیه د حساب‌پې په خوندي پاڼه کې کېږي. Cartak ستاسو د حساب معلومات نه ویني.{% else %}پرداخت در صفحهٔ امن حساب‌پی انجام می‌شود. Cartak معلومات حساب شما را نمی‌بیند.{% endif %}</p>
+
+    {% if offers %}
+    <div class="checkout-wrap">
+      <div>
+        <span class="pay-methods-label">{% if ui_lang == 'en' %}Choose payment method{% elif ui_lang == 'ps' %}د تادیې لاره وټاکئ{% else %}روش پرداخت را انتخاب کنید{% endif %}</span>
+        <div class="pay-methods">
+          <button type="button" class="pay-method active" id="btnHesab">
+            <span class="pay-icon"><img src="{% static 'shop/img/hesabpay.png' %}" alt=""></span>
+            <span class="pay-info"><strong>HesabPay</strong><small>{% if ui_lang == 'en' %}Automatic verification &amp; instant card{% elif ui_lang == 'ps' %}اتومات تایید او سمدستي کارت{% else %}تأیید خودکار و تحویل فوری کارت{% endif %}</small></span>
+            <span class="pay-badge">{% if ui_lang == 'en' %}Instant{% elif ui_lang == 'ps' %}سمدستي{% else %}فوری{% endif %}</span>
+          </button>
+
+          {% if cfg.whatsapp %}
+          <button type="button" class="pay-method" id="btnFmfb">
+            <span class="pay-icon"><img src="{% static 'shop/img/fmfb.png' %}" alt=""></span>
+            <span class="pay-info"><strong>FMFB Bank</strong><small>{% if ui_lang == 'en' %}Direct bank transfer via WhatsApp{% elif ui_lang == 'ps' %}د واټس‌اپ له لارې بانکي لېږد{% else %}انتقال بانکی از طریق واتس‌اپ{% endif %}</small></span>
+            <span class="pay-badge" id="fmfbBadge">≥ 100 AFN</span>
+          </button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="fmfb-hint-bar" id="fmfbMinHint">
+        {% if ui_lang == 'en' %}FMFB online banking cannot transfer less than 100 AFN. Use HesabPay for this package, or select any 100+ AFN package.
+        {% elif ui_lang == 'ps' %}د FMFB آنلاین بانکداري له ۱۰۰ افغانیو کم نه لېږي. د دې بستې لپاره HesabPay وکاروئ، یا له ۱۰۰+ افغانیو بسته وټاکئ.
+        {% else %}بانکداری آنلاین FMFB کمتر از ۱۰۰ افغانی انتقال نمی‌دهد. برای این بسته از حساب‌پی استفاده کنید، یا بسته‌ای با قیمت ۱۰۰ افغانی یا بیشتر انتخاب نمایید.{% endif %}
+      </div>
+
+      <div class="fmfb-notice" id="fmfbNotice">
+        <div>
+          {% if ui_lang == 'en' %}<strong>FMFB Bank Transfer:</strong> Copy the message below or open WhatsApp directly. After we verify your FMFB transfer, you will receive your <strong>Username, Password &amp; Sr.No</strong>.
+          {% elif ui_lang == 'ps' %}<strong>د FMFB له لارې تادیه:</strong> لاندې پیغام کاپي کړئ یا نېغ واټس‌اپ خلاص کړئ. تر تایید وروسته به <strong>کارن‌نوم، پټنوم او سریال شمېره</strong> درولېږل شي.
+          {% else %}<strong>پرداخت با FMFB:</strong> پیام زیر را کپی کنید یا مستقیم واتساپ را باز نمایید. پس از واریز به حساب FMFB و تأیید ما، <strong>نام کاربری، رمز و شمارهٔ سریال</strong> کارت برایتان ارسال می‌شود.{% endif %}
+        </div>
+        <div class="fmfb-msg-row">
+          <span class="fmfb-msg-text" id="fmfbMsgPreview"></span>
+          <button type="button" class="copy-icon-btn" id="copyFmfbBtn" aria-label="Copy">
+            <svg id="copyIconSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="checkout-row">
+        <div class="selected-summary">
+          <small>{% if ui_lang == 'en' %}Selected package{% elif ui_lang == 'ps' %}ټاکل شوې بسته{% else %}بستهٔ انتخاب‌شده{% endif %}</small>
+          <strong id="sumTitle">—</strong>
+          <span id="sumPrice">—</span>
+        </div>
+        <label class="field"><span>{{ 'شمارهٔ موبایل شما (برای پیگیری)'|t:ui_lang }}</span><input class="input mono" id="phoneInput" name="phone" type="tel" inputmode="numeric" placeholder="0791234567" value="{{ form.phone }}" required maxlength="16"></label>
+        <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn" id="submitBtn" type="submit"><span id="submitText">{% if ui_lang == 'en' %}Continue to HesabPay{% elif ui_lang == 'ps' %}حساب‌پې ته دوام ورکړئ{% else %}ادامه به حساب‌پی{% endif %}</span><span>→</span></button>
+      </div>
+      <div class="err" id="clientErr" style="display:none;margin:0"></div>
+      <p class="checkout-note" id="checkoutNote">{% if ui_lang == 'en' %}Payment is completed on HesabPay’s secure page. Your card (Username, Password &amp; Sr.No) is revealed after confirmation.{% elif ui_lang == 'ps' %}تادیه د حساب‌پې په خوندي پاڼه کې کېږي. تر تایید وروسته کارن‌نوم، پټنوم او Sr.No ښکاره کېږي.{% else %}پرداخت در صفحهٔ امن حساب‌پی انجام می‌شود. پس از تأیید، نام کاربری، رمز و شماره سریال کارت نمایش داده می‌شود.{% endif %}</p>
     </div>
+    {% endif %}
   </form>
 
-  <div class="trust-strip" aria-label="{% if ui_lang == 'en' %}Cartak benefits{% elif ui_lang == 'ps' %}د کارتک اسانتیاوې{% else %}مزیت‌های کارتک{% endif %}">
-    {% if ui_lang == 'en' %}<span><b aria-hidden="true">✓</b>Secure payment</span><span><b aria-hidden="true">↗</b>Instant digital delivery</span><span><b aria-hidden="true">⌕</b>Local support</span>
-    {% elif ui_lang == 'ps' %}<span><b aria-hidden="true">✓</b>خوندي تادیه</span><span><b aria-hidden="true">↗</b>سمدستي ډیجیټلي سپارل</span><span><b aria-hidden="true">⌕</b>سیمه‌ییزه مرسته</span>
-    {% else %}<span><b aria-hidden="true">✓</b>پرداخت امن</span><span><b aria-hidden="true">↗</b>تحویل فوری دیجیتال</span><span><b aria-hidden="true">⌕</b>پشتیبانی محلی</span>{% endif %}
+  <div class="trust-strip">
+    {% if ui_lang == 'en' %}<div class="trust-item"><b>✓</b><span>Secure payment</span></div><div class="trust-item"><b>↗</b><span>Instant digital delivery</span></div><div class="trust-item"><b>⌕</b><span>Local support</span></div>
+    {% elif ui_lang == 'ps' %}<div class="trust-item"><b>✓</b><span>خوندي تادیه</span></div><div class="trust-item"><b>↗</b><span>سمدستي ډیجیټلي سپارل</span></div><div class="trust-item"><b>⌕</b><span>سیمه‌ییزه مرسته</span></div>
+    {% else %}<div class="trust-item"><b>✓</b><span>پرداخت امن</span></div><div class="trust-item"><b>↗</b><span>تحویل فوری دیجیتال</span></div><div class="trust-item"><b>⌕</b><span>پشتیبانی محلی</span></div>{% endif %}
   </div>
 
-  <section class="faq-section" id="payment-help" aria-labelledby="faq-title">
+  <section class="faq-section" id="payment-help">
     <div class="faq-heading"><span class="section-kicker">{% if ui_lang == 'en' %}HELP &amp; PAYMENT{% elif ui_lang == 'ps' %}مرسته او تادیه{% else %}راهنما و پرداخت{% endif %}</span>
-      <h2 id="faq-title">{% if ui_lang == 'en' %}Frequently asked questions{% elif ui_lang == 'ps' %}ډېرې پوښتل شوې پوښتنې{% else %}پرسش‌های رایج{% endif %}</h2>
+      <h2>{% if ui_lang == 'en' %}Frequently asked questions{% elif ui_lang == 'ps' %}ډېرې پوښتل شوې پوښتنې{% else %}پرسش‌های رایج{% endif %}</h2>
       <p>{% if ui_lang == 'en' %}Tap a question to see the answer.{% elif ui_lang == 'ps' %}د ځواب لیدلو لپاره پر پوښتنه کلیک وکړئ.{% else %}برای دیدن پاسخ، روی پرسش بزنید.{% endif %}</p>
     </div>
     <div class="faq-list">
       {% if ui_lang == 'en' %}
-      <details class="faq-item"><summary>How do I buy a card?</summary><div class="faq-answer"><ol><li>Choose a package and ISP, then enter your phone number.</li><li>Continue to HesabPay and complete the payment.</li><li>After payment is confirmed, return to Cartak to see your card on the order page.</li></ol></div></details>
-      <details class="faq-item"><summary>Which payment methods can I use?</summary><div class="faq-answer"><p>Use the methods HesabPay shows for your checkout. Depending on availability, these may include your HesabPay balance, bank or AfPay cards, and Visa or Mastercard. FMFB, Azizi, Pashtany and other options appear only if HesabPay offers them for that payment.</p></div></details>
-      <details class="faq-item"><summary>Don’t have a HesabPay account?</summary><div class="faq-answer"><p><a href="https://app.hesab.com/login" target="_blank" rel="noopener">Create a HesabPay account</a> or <a href="https://help.hesab.com/public/faqs" target="_blank" rel="noopener">read HesabPay’s sign-up help</a>.</p></div></details>
-      <details class="faq-item"><summary>Can I pay by direct bank transfer?</summary><div class="faq-answer"><p>Message us on WhatsApp before sending money. We’ll confirm stock and provide the current bank details. After the transfer, send your phone number and reference. We verify the deposit and send your card by WhatsApp; direct transfers are not confirmed automatically.</p></div></details>
-      <details class="faq-item"><summary>Where will I receive my card?</summary><div class="faq-answer"><p>For HesabPay orders, your card appears on the order page after payment confirmation. For direct transfers, we send it by WhatsApp after checking the deposit.</p></div></details>
+      <details class="faq-item"><summary>How do I buy a card with HesabPay?</summary><div class="faq-answer"><ol><li>Choose a package and ISP, then enter your phone number.</li><li>Continue to HesabPay and complete the payment.</li><li>Your card (Username, Password &amp; Sr.No) appears immediately to copy or download.</li></ol></div></details>
+      <details class="faq-item"><summary>How can I pay using FMFB online banking?</summary><div class="faq-answer"><p>FMFB online banking requires a minimum transfer of <strong>100 AFN</strong>. Select any package of 100 AFN or more, pick <strong>FMFB Bank</strong>, and copy the pre-filled message or send it on WhatsApp.</p></div></details>
+      <details class="faq-item"><summary>When do I see my Username, Password &amp; Serial Number?</summary><div class="faq-answer"><p>For security, every card’s Username, Password, and Serial Number (Sr.No) remain hidden until your payment is confirmed.</p></div></details>
       <details class="faq-item"><summary>Need help?</summary><div class="faq-answer"><p><a href="tel:+93793708179">Call +93793708179</a> or <a href="https://wa.me/93793708179" target="_blank" rel="noopener">message us on WhatsApp</a>.</p></div></details>
       {% elif ui_lang == 'ps' %}
-      <details class="faq-item"><summary>څنګه کارت واخلم؟</summary><div class="faq-answer"><ol><li>بسته او شرکت وټاکئ، بیا د موبایل شمېره ولیکئ.</li><li>حساب‌پې ته لاړ شئ او تادیه بشپړه کړئ.</li><li>د تادیې تر تایید وروسته Cartak ته راشئ؛ کارت به د فرمایش پر پاڼه ښکاره شي.</li></ol></div></details>
-      <details class="faq-item"><summary>په کومو لارو پیسې ورکولی شم؟</summary><div class="faq-answer"><p>هغه لارې وکاروئ چې حساب‌پې ستاسو د تادیې لپاره ښيي. د حساب‌پې بیلانس، بانکي یا AfPay کارتونه، او Visa یا Mastercard پکې راتللی شي. FMFB، عزیزي، پښتني او نور انتخابونه یوازې هغه وخت وي چې حساب‌پې یې وړاندې کړي.</p></div></details>
-      <details class="faq-item"><summary>د حساب‌پې حساب نه لرئ؟</summary><div class="faq-answer"><p><a href="https://app.hesab.com/login" target="_blank" rel="noopener">د حساب‌پې حساب جوړ کړئ</a> یا <a href="https://help.hesab.com/public/faqs" target="_blank" rel="noopener">د نوم‌لیکنې لارښود وګورئ</a>.</p></div></details>
-      <details class="faq-item"><summary>د بانک له لارې مستقیمې پیسې ورکولی شم؟</summary><div class="faq-answer"><p>تر پیسو لېږلو مخکې په واټس‌اپ پیغام راولېږئ. موږ به موجودي تایید او بانکي معلومات درکړو. له لېږد وروسته د موبایل شمېره او د پیسو لېږد شمېره راولېږئ. موږ به پیسې تایید او کارت به په واټس‌اپ درولېږو؛ مستقیم لېږدونه په اتومات ډول نه تاییدېږي.</p></div></details>
-      <details class="faq-item"><summary>کارت به چېرته ترلاسه کړم؟</summary><div class="faq-answer"><p>د حساب‌پې په فرمایش کې کارت د تادیې له تایید وروسته د فرمایش پر پاڼه ښکاري. د مستقیم بانکي لېږد کارت په واټس‌اپ درلېږو.</p></div></details>
+      <details class="faq-item"><summary>څنګه له HesabPay کارت واخلم؟</summary><div class="faq-answer"><ol><li>بسته او شرکت وټاکئ، بیا د موبایل شمېره ولیکئ.</li><li>حساب‌پې ته لاړ شئ او تادیه بشپړه کړئ.</li><li>کارت به له کارن‌نوم، پټنوم او Sr.No سره ښکاره شي.</li></ol></div></details>
+      <details class="faq-item"><summary>څنګه د FMFB له لارې پیسې ورکولی شم؟</summary><div class="faq-answer"><p>په FMFB کې لږ تر لږه لېږد <strong>۱۰۰ افغانۍ</strong> دی. د ۱۰۰ افغانیو یا زیاتو بستو لپاره <strong>FMFB Bank</strong> وټاکئ او پیغام په واټس‌اپ واستوئ.</p></div></details>
+      <details class="faq-item"><summary>د کارت سریال شمېره (Sr.No) کله ښکاره کېږي؟</summary><div class="faq-answer"><p>د امنیت لپاره د کارت کارن‌نوم، پټنوم او سریال شمېره یوازې د تادیې تر بشپړېدو وروسته ښودل کېږي.</p></div></details>
       <details class="faq-item"><summary>مرستې ته اړتیا لرئ؟</summary><div class="faq-answer"><p><a href="tel:+93793708179">+93793708179 ته زنګ ووهئ</a> یا <a href="https://wa.me/93793708179" target="_blank" rel="noopener">په واټس‌اپ پیغام راولېږئ</a>.</p></div></details>
       {% else %}
-      <details class="faq-item"><summary>چطور کارت بخرم؟</summary><div class="faq-answer"><ol><li>بسته و شرکت مخابراتی را انتخاب کنید و شمارهٔ موبایل‌تان را بنویسید.</li><li>به حساب‌پی بروید و پرداخت را تکمیل کنید.</li><li>پس از تأیید پرداخت به Cartak برگردید؛ کارت در صفحهٔ سفارش نمایش داده می‌شود.</li></ol></div></details>
-      <details class="faq-item"><summary>با کدام روش‌ها می‌توانم پرداخت کنم؟</summary><div class="faq-answer"><p>از روش‌هایی استفاده کنید که حساب‌پی برای پرداخت شما نشان می‌دهد. بسته به دسترس‌بودن، ممکن است موجودی حساب‌پی، کارت بانکی یا AfPay، و Visa یا Mastercard باشد. FMFB، عزیزی، پشتنی و گزینه‌های دیگر فقط وقتی نمایش داده می‌شوند که حساب‌پی آن‌ها را ارائه کند.</p></div></details>
-      <details class="faq-item"><summary>حساب حساب‌پی ندارید؟</summary><div class="faq-answer"><p><a href="https://app.hesab.com/login" target="_blank" rel="noopener">حساب حساب‌پی بسازید</a> یا <a href="https://help.hesab.com/public/faqs" target="_blank" rel="noopener">راهنمای ثبت‌نام را بخوانید</a>.</p></div></details>
-      <details class="faq-item"><summary>می‌توانم از بانک مستقیم پول بفرستم؟</summary><div class="faq-answer"><p>پیش از فرستادن پول، در واتس‌اپ پیام بدهید تا موجودی را تأیید و معلومات بانکی فعلی را بفرستیم. پس از انتقال، شمارهٔ موبایل و شمارهٔ پیگیری را ارسال کنید. واریزی را بررسی می‌کنیم و کارت را در واتس‌اپ می‌فرستیم؛ انتقال مستقیم به‌صورت خودکار تأیید نمی‌شود.</p></div></details>
-      <details class="faq-item"><summary>کارت را کجا دریافت می‌کنم؟</summary><div class="faq-answer"><p>در سفارش حساب‌پی، پس از تأیید پرداخت کارت در صفحهٔ سفارش نمایش داده می‌شود. در انتقال مستقیم، کارت را پس از بررسی واریزی در واتس‌اپ می‌فرستیم.</p></div></details>
+      <details class="faq-item"><summary>چطور با حساب‌پی کارت بخرم؟</summary><div class="faq-answer"><ol><li>بسته و شرکت مخابراتی را انتخاب کنید و شمارهٔ موبایل‌تان را بنویسید.</li><li>به حساب‌پی بروید و پرداخت را تکمیل کنید.</li><li>پس از تأیید، کارت (نام کاربری، رمز و شمارهٔ سریال) روی صفحه ظاهر می‌شود.</li></ol></div></details>
+      <details class="faq-item"><summary>چطور با بانکداری آنلاین FMFB پرداخت کنم؟</summary><div class="faq-answer"><p>در بانکداری آنلاین FMFB حداقل مبلغ انتقال <strong>۱۰۰ افغانی</strong> است. برای بسته‌های ۱۰۰ افغانی یا بیشتر، گزینهٔ <strong>FMFB Bank</strong> را انتخاب کرده و پیام را کپی یا به واتساپ بفرستید.</p></div></details>
+      <details class="faq-item"><summary>کارت و شمارهٔ سریال (Sr.No) چه زمانی نمایش داده می‌شود؟</summary><div class="faq-answer"><p>شمارهٔ سریال (Sr.No)، نام کاربری و رمز کارت برای امنیت تا پیش از تکمیل پرداخت پنهان هستند و بلافاصله پس از تأیید پرداخت نمایش داده می‌شوند.</p></div></details>
       <details class="faq-item"><summary>کمک لازم دارید؟</summary><div class="faq-answer"><p><a href="tel:+93793708179">با +93793708179 تماس بگیرید</a> یا <a href="https://wa.me/93793708179" target="_blank" rel="noopener">در واتس‌اپ پیام بدهید</a>.</p></div></details>
       {% endif %}
     </div>
@@ -109,6 +209,113 @@
   <div class="foot">{{ shop_support_text }}{% if cfg.whatsapp %}<br><a href="https://wa.me/93{{ cfg.whatsapp|slice:'1:' }}" rel="noopener">{{ 'واتساپ پشتیبانی:'|t:ui_lang }} <span class="mono">{{ cfg.whatsapp }}</span></a>{% endif %}</div>
 </main>
 {% endblock %}
-{% block js %}<script>
-(function(){var p=document.getElementById('package-filter'),i=document.getElementById('isp-filter');if(!p||!i)return;function filter(){document.querySelectorAll('.offer-card').forEach(function(c){var show=(!p.value||c.dataset.package===p.value)&&(!i.value||c.dataset.isp===i.value);c.hidden=!show;var r=c.querySelector('input');if(r){r.disabled=!show;if(!show)r.checked=false}})}p.addEventListener('change',filter);i.addEventListener('change',filter);filter()})();
-</script>{% endblock %}
+{% block js %}
+<script>
+(function(){
+  var lang='{{ ui_lang }}', waNum='93{{ cfg.whatsapp|slice:"1:" }}';
+  var pSel=document.getElementById('package-filter'), pills=document.querySelectorAll('#isp-pills .isp-pill');
+  var activeIsp='', cards=document.querySelectorAll('.offer-card');
+  var btnHesab=document.getElementById('btnHesab'), btnFmfb=document.getElementById('btnFmfb');
+  var phoneInput=document.getElementById('phoneInput'), submitBtn=document.getElementById('submitBtn'), submitText=document.getElementById('submitText');
+  var payMethod='hesab', FMFB_MIN=100;
+
+  var L={
+    en:{afn:'AFN',hesabBtn:'Continue to HesabPay',fmfbBtn:'Order via FMFB on WhatsApp',ready:'Available',min:'Min 100 AFN',phoneErr:'That mobile number is not valid. Example: 0791234567'},
+    ps:{afn:'افغانۍ',hesabBtn:'حساب‌پې ته دوام ورکړئ',fmfbBtn:'په واټس‌اپ کې FMFB فرمایش',ready:'چمتو',min:'لږ تر لږه ۱۰۰ افغانۍ',phoneErr:'د موبایل شمېره سمه نه ده. بېلګه: 0791234567'},
+    fa:{afn:'افغانی',hesabBtn:'ادامه به حساب‌پی',fmfbBtn:'سفارش FMFB در واتس‌اپ',ready:'در دسترس',min:'حداقل ۱۰۰ افغانی',phoneErr:'شمارهٔ موبایل درست نیست. مثال: 0791234567'}
+  }[lang]||{};
+
+  function selectedCard(){
+    var r=document.querySelector('.offer-card input:checked');
+    return r?r.closest('.offer-card'):null;
+  }
+
+  function buildMsg(card){
+    if(!card)return '';
+    var ph=(phoneInput&&phoneInput.value.trim())||'07XXXXXXXX';
+    var pkg=card.dataset.pkgName, isp=card.dataset.ispName, pr=card.dataset.price;
+    if(lang==='fa')return 'سلام کارتک، می‌خواهم بسته '+pkg+' ('+isp+') به مبلغ '+pr+' افغانی را از طریق FMFB خریداری کنم. شماره موبایل: '+ph;
+    if(lang==='ps')return 'سلام کارتک، غواړم د '+pkg+' ('+isp+') بسته د '+pr+' افغانیو په بدل کې د FMFB له لارې واخلم. د موبایل شمېره: '+ph;
+    return 'Hello Cartak, I want to buy '+pkg+' ('+isp+') for '+pr+' AFN via FMFB Online Banking. Phone: '+ph;
+  }
+
+  function syncUI(){
+    var c=selectedCard();if(!c)return;
+    document.getElementById('cardGb').textContent=c.dataset.gb;
+    document.getElementById('cardValidity').textContent=c.dataset.pkgName;
+    document.getElementById('cardPrice').textContent=c.dataset.priceFmt;
+    document.getElementById('sumTitle').textContent=c.dataset.pkgName+' · '+c.dataset.ispName;
+    document.getElementById('sumPrice').textContent=c.dataset.priceFmt+' '+L.afn;
+
+    var price=Number(c.dataset.price||0), ok=price>=FMFB_MIN;
+    if(!ok&&payMethod==='fmfb')payMethod='hesab';
+    if(btnFmfb){
+      btnFmfb.classList.toggle('is-disabled',!ok);
+      var b=document.getElementById('fmfbBadge');
+      if(b){b.textContent=ok?L.ready:L.min;b.className=ok?'pay-badge':'pay-badge warn';}
+      btnFmfb.classList.toggle('active',payMethod==='fmfb');
+    }
+    if(btnHesab)btnHesab.classList.toggle('active',payMethod==='hesab');
+    var hint=document.getElementById('fmfbMinHint'), notice=document.getElementById('fmfbNotice');
+    if(hint)hint.classList.toggle('show',!ok);
+    if(notice){
+      notice.classList.toggle('show',payMethod==='fmfb'&&ok);
+      var mp=document.getElementById('fmfbMsgPreview');if(mp)mp.textContent=buildMsg(c);
+    }
+    if(submitBtn&&submitText){
+      if(payMethod==='fmfb'&&ok){submitText.textContent=L.fmfbBtn;submitBtn.classList.add('wa-btn');}
+      else{submitText.textContent=L.hesabBtn;submitBtn.classList.remove('wa-btn');}
+    }
+  }
+
+  function applyFilter(){
+    var pv=pSel?pSel.value:'', firstVisible=null;
+    cards.forEach(function(c){
+      var show=(!pv||c.dataset.package===pv)&&(!activeIsp||c.dataset.isp===activeIsp);
+      c.hidden=!show;
+      var r=c.querySelector('input');
+      if(r){r.disabled=!show;if(!show)r.checked=false;else if(!firstVisible)firstVisible=r;}
+    });
+    if(!selectedCard()&&firstVisible){firstVisible.checked=true;}
+    syncUI();
+  }
+
+  pills.forEach(function(b){b.addEventListener('click',function(){pills.forEach(function(x){x.classList.remove('active');});b.classList.add('active');activeIsp=b.dataset.isp;applyFilter();});});
+  if(pSel)pSel.addEventListener('change',applyFilter);
+  cards.forEach(function(c){var r=c.querySelector('input');if(r)r.addEventListener('change',syncUI);});
+  if(btnHesab)btnHesab.addEventListener('click',function(){payMethod='hesab';syncUI();});
+  if(btnFmfb)btnFmfb.addEventListener('click',function(){var c=selectedCard();if(!c||Number(c.dataset.price||0)<FMFB_MIN)return;payMethod='fmfb';syncUI();});
+  if(phoneInput)phoneInput.addEventListener('input',function(){var mp=document.getElementById('fmfbMsgPreview');if(mp)mp.textContent=buildMsg(selectedCard());});
+
+  var cp=document.getElementById('copyFmfbBtn');
+  if(cp)cp.addEventListener('click',function(){
+    var txt=buildMsg(selectedCard());
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).catch(function(){});
+    var svg=document.getElementById('copyIconSvg'), orig=svg.innerHTML;
+    cp.classList.add('copied');svg.innerHTML='<polyline points="20 6 9 17 4 12"/>';
+    setTimeout(function(){cp.classList.remove('copied');svg.innerHTML=orig;},1500);
+  });
+
+  var form=document.getElementById('shop');
+  if(form)form.addEventListener('submit',function(e){
+    if(payMethod!=='fmfb')return;
+    e.preventDefault();
+    var c=selectedCard();if(!c)return;
+    var raw=(phoneInput?phoneInput.value:'').replace(/[۰-۹٠-٩]/g,function(ch){return '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(ch)%10;}).replace(/\D/g,'');
+    if(raw.indexOf('0093')===0&&raw.length>9)raw=raw.slice(4);else if(raw.indexOf('93')===0&&raw.length>9)raw=raw.slice(2);
+    if(raw.length===9)raw='0'+raw;
+    var err=document.getElementById('clientErr');
+    if(!/^07\d{8}$/.test(raw)){if(err){err.textContent=L.phoneErr;err.style.display='block';}return;}
+    if(err)err.style.display='none';
+    window.open('https://wa.me/'+waNum+'?text='+encodeURIComponent(buildMsg(c)),'_blank','noopener');
+  });
+
+  var stage=document.getElementById('stage3d'),wrap=document.getElementById('card3dWrap'),c3d=document.getElementById('card3d');
+  if(stage&&wrap&&c3d){
+    stage.addEventListener('pointermove',function(e){if(e.pointerType!=='mouse')return;var r=wrap.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;wrap.classList.remove('is-idle');wrap.style.transform='rotateX('+((0.5-y)*16).toFixed(2)+'deg) rotateY('+((x-0.5)*20).toFixed(2)+'deg)';c3d.style.setProperty('--mx',(x*100).toFixed(1)+'%');c3d.style.setProperty('--my',(y*100).toFixed(1)+'%');});
+    stage.addEventListener('pointerleave',function(){wrap.style.transform='';wrap.classList.add('is-idle');});
+  }
+  syncUI();
+})();
+</script>
+{% endblock %}

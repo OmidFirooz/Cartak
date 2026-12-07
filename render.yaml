@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: cartak
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: DEBUG
+        value: "0"
+      - key: HESAB_MODE
+        value: live
+      - key: SECRET_KEY
+        sync: false
+      - key: HESAB_API_KEY
+        sync: false
+      - key: TIDB_HOST
+        sync: false
+      - key: TIDB_DB_NAME
+        sync: false
+      - key: TIDB_USER
+        sync: false
+      - key: TIDB_PASSWORD
+        sync: false

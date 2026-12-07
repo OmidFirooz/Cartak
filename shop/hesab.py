@@ -45,11 +45,16 @@ def create_session(order, success_url, failure_url):
         log.error('hesab create-session network error: %s', e)
         raise GatewayError('ارتباط با درگاه برقرار نشد.')
     if r.status_code != 200:
-        log.error('hesab create-session HTTP %s: %s', r.status_code, r.text[:300])
+        log.error('hesab create-session HTTP %s', r.status_code)
         raise GatewayError('درگاه پرداخت درخواست را نپذیرفت (%s).' % r.status_code)
-    j = r.json()
-    if not j.get('success') or not j.get('url'):
-        log.error('hesab create-session bad body: %s', str(j)[:300])
+    try:
+        j = r.json()
+    except ValueError as exc:
+        raise GatewayError('پاسخ درگاه نامعتبر بود.') from exc
+    if (not isinstance(j, dict) or j.get('success') is not True
+            or not isinstance(j.get('url'), str) or not j['url'].startswith('https://')
+            or not j.get('session_id')):
+        log.error('hesab create-session invalid response')
         raise GatewayError('پاسخ درگاه نامعتبر بود.')
     return {'session_id': str(j.get('session_id', '')), 'url': j['url'],
             'expires_at': timezone.now() + timedelta(minutes=settings.ORDER_TTL_MINUTES)}
@@ -71,6 +76,7 @@ def verify_webhook(payload):
     if r.status_code >= 500:
         raise GatewayError('verify 5xx')
     try:
-        return bool(r.status_code == 200 and r.json().get('success') is True)
+        body = r.json()
+        return r.status_code == 200 and isinstance(body, dict) and body.get('success') is True
     except ValueError:
         return False

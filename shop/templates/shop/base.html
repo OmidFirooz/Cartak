@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="{% static 'shop/manifest.webmanifest' %}">
-<link rel="apple-touch-icon" href="{% static 'shop/icons/cartak-180.png' %}">
+<link rel="apple-touch-icon" type="image/svg+xml" href="{% static 'shop/icons/cartak-app-icon.svg' %}">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Cartak">
-<link rel="icon" type="image/svg+xml" href="{% static 'shop/icons/cartak-app-icon.svg' %}"><meta name="theme-color" content="#F5F6F3"><meta name="robots" content="{% block robots %}index{% endblock %}">
+<link rel="icon" type="image/svg+xml" href="{% static 'shop/icons/cartak-app-icon.svg' %}"><meta name="theme-color" content="#EAECE9"><meta name="robots" content="{% block robots %}index{% endblock %}">
 <title>{% block title %}{{ shop_name }}{% endblock %}</title>
 <link rel="stylesheet" href="{% static 'shop/app.css' %}">
 <script>try{var t=localStorage.getItem('cy_t');if(t)document.documentElement.dataset.t=t}catch(e){}</script>
@@ -13,8 +13,11 @@
 <body>
 <div class="wrap {% block wrapcls %}{% endblock %}">
 <header class="top">
-  <a class="logo" href="/" aria-label="{{ shop_name }}"><img class="logo-color" src="{% static 'shop/icons/cartak-mark.svg' %}" width="48" height="35" alt=""><img class="logo-light" src="{% static 'shop/icons/cartak-logo-light.svg' %}" width="48" height="35" alt=""></a>
-  <div><h1>{{ shop_name }}</h1><small>{% block sub %}{{ 'کارت انترنت · تحویل فوری'|t:ui_lang }}{% endblock %}</small></div>
+  <a class="logo" href="{% if is_management %}{% url 'manage' %}{% else %}/{% endif %}" aria-label="{{ shop_name }}">
+    <img class="logo-color" src="{% static 'shop/icons/cartak-mark.svg' %}" width="42" height="30" alt="">
+    <img class="logo-light" src="{% static 'shop/icons/cartak-logo-light.svg' %}" width="42" height="30" alt="">
+    <div><h1>{{ shop_name }}</h1><small>{% block sub %}{{ 'کارت انترنت · تحویل فوری'|t:ui_lang }}{% endblock %}</small></div>
+  </a>
   {% block top_navigation %}{% endblock %}
   <span class="sp"></span>
   <button class="ibtn" id="install-app" type="button" aria-label="Install Cartak" title="Install Cartak" style="display:none">↓</button>
@@ -25,7 +28,7 @@
 {% block body %}{% endblock %}
 </div>
 <script>
-(function(){var b=document.getElementById('th');if(b)b.onclick=function(){var r=document.documentElement,n=r.dataset.t==='dark'?'light':'dark';r.dataset.t=n;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=n==='light'?'#F5F6F3':'#181D22';try{localStorage.setItem('cy_t',n)}catch(e){}}})();
+(function(){var b=document.getElementById('th'),r=document.documentElement;function sync(){if(b)b.textContent=r.dataset.t==='dark'?'☀':'☾';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=r.dataset.t==='dark'?'#14191D':'#EAECE9'}sync();if(b)b.onclick=function(){r.dataset.t=r.dataset.t==='dark'?'light':'dark';sync();try{localStorage.setItem('cy_t',r.dataset.t)}catch(e){}}})();
 (function(){var button=document.getElementById('install-app'),promptEvent;if(!button)return;window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();promptEvent=event;button.style.display='inline-flex'});button.addEventListener('click',async function(){if(!promptEvent)return;promptEvent.prompt();await promptEvent.userChoice;promptEvent=null;button.style.display='none'});window.addEventListener('appinstalled',function(){button.style.display='none';promptEvent=null});if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('/service-worker.js').catch(function(){});});})();
 </script>
 {% block js %}{% endblock %}

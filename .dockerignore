@@ -1,0 +1,10 @@
+.git
+.venv
+.env
+.env.*
+*.sqlite3*
+cache
+staticfiles
+cartak.zip
+*.zip
+**/__pycache__
