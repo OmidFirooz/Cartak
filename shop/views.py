@@ -397,67 +397,19 @@ def import_cards(request):
 
 @staff_required
 def manual_sales(request):
-    methods = ('FMFB bank transfer', 'Azizi Bank', 'Pashtany Bank', 'AfPay', 'Other bank')
-    if request.method == 'POST':
-        isp_id = request.POST.get('isp', '').strip()
-        pkg_id = request.POST.get('package', '').strip()
-        phone = services.normalize_phone(request.POST.get('phone', ''))
-        method = request.POST.get('method', '')
-        reference = request.POST.get('reference', '').strip()[:100]
-        try:
-            amount = int(services.digits(request.POST.get('amount', '')))
-        except (TypeError, ValueError):
-            amount = 0
-        if not phone:
-            messages.error(request, 'Enter a valid customer phone number.')
-        elif method not in methods:
-            messages.error(request, 'Select the bank or payment method.')
-        elif request.POST.get('confirmed_payment') != 'on':
-            messages.error(request, 'Confirm that you verified the transfer in your bank account.')
-        else:
-            try:
-                with transaction.atomic():
-                    locked = Card.objects.select_for_update().select_related('package', 'isp').filter(
-                        status=Card.AVAILABLE, isp_id=isp_id, package_id=pkg_id).order_by('id').first()
-                    if not locked:
-                        raise Card.DoesNotExist
-                    if amount != locked.price_afn:
-                        messages.error(request, 'Amount received (%s AFN) must match the card price (%s AFN).' % (amount, locked.price_afn))
-                        return redirect('manage_manual_sales')
-                    now = timezone.now()
-                    order = Order.objects.create(
-                        package=locked.package, isp=locked.isp, phone=phone,
-                        price_afn=locked.price_afn, cost_afn=locked.cost_afn,
-                        status=Order.PAID, sender_account=method[:30],
-                        expires_at=now, paid_at=now,
-                        note=('Manual payment; method: %s%s' % (
-                            method, '; reference: ' + reference if reference else ''))[:300],
-                        ip=client_ip(request) or None,
-                    )
-                    locked.status, locked.order, locked.sold_at = Card.SOLD, order, now
-                    locked.save(update_fields=['status', 'order', 'sold_at'])
-                messages.success(request, 'Manual sale recorded. Card credentials are ready to send.')
-                return redirect('manage_order', pk=order.pk)
-            except (Card.DoesNotExist, ValueError):
-                messages.error(request, 'No available card found for that ISP and package.')
-
-    q = request.GET.get('q', '').strip()
-    cards = Card.objects.filter(status=Card.AVAILABLE).select_related('package', 'isp')
-    if q:
-        cards = cards.filter(Q(username__icontains=q) | Q(serial_number__icontains=q) | Q(isp__name__icontains=q)
-                             | Q(package__name__icontains=q) | Q(package__name_en__icontains=q))
-    avail_pairs = list(Card.objects.filter(status=Card.AVAILABLE)
-                       .values('isp_id', 'isp__name', 'package_id', 'package__name', 'package__name_en', 'price_afn')
-                       .annotate(left=Count('id')).order_by('isp__name', 'package__data_gb'))
+    cards = Card.objects.filter(status=Card.AVAILABLE).select_related('package', 'isp', 'batch')
+    for key in ('isp', 'package', 'batch'):
+        value = request.GET.get(key, '')
+        if value.isdigit():
+            cards = cards.filter(**{key + '_id': value})
     return render(request, 'shop/manage/manual_sales.html', {
-        'cards': cards.order_by('package__data_gb', 'isp__name', 'id')[:200],
-        'q': q, 'methods': methods, 'avail_pairs': avail_pairs,
-        'isps': ISP.objects.filter(is_active=True), 'packages': Package.objects.filter(is_active=True),
-        'attention': Order.objects.filter(status=Order.ATTENTION).count(),
+        'cards': cards.order_by('isp__name', 'package__data_gb', 'id'),
+        'isps': ISP.objects.all(), 'packages': Package.objects.all(), 'batches': Batch.objects.all(),
     })
 
 
 @staff_required
+@never_cache
 def manual_sale(request, card_id):
     card = get_object_or_404(Card.objects.select_related('package', 'isp'), pk=card_id, status=Card.AVAILABLE)
     methods = ('FMFB bank transfer', 'Azizi Bank', 'Pashtany Bank', 'AfPay', 'Other bank')
@@ -483,6 +435,8 @@ def manual_sale(request, card_id):
                 with transaction.atomic():
                     locked = Card.objects.select_for_update().select_related('package', 'isp').get(
                         pk=card.pk, status=Card.AVAILABLE)
+                    if amount != locked.price_afn:
+                        raise ShopError('The price changed. Reload this card and verify the received amount.')
                     order = Order.objects.create(
                         package=locked.package, isp=locked.isp, phone=phone,
                         price_afn=locked.price_afn, cost_afn=locked.cost_afn,
@@ -494,6 +448,9 @@ def manual_sale(request, card_id):
                     )
                     locked.status, locked.order, locked.sold_at = Card.SOLD, order, now
                     locked.save(update_fields=['status', 'order', 'sold_at'])
+            except ShopError as exc:
+                messages.error(request, str(exc))
+                return redirect('manage_manual_sale', card_id=card.pk)
             except Card.DoesNotExist:
                 messages.error(request, 'That card was just assigned to another sale. Choose an available card.')
                 return redirect('manage_manual_sales')
@@ -591,6 +548,7 @@ def _isp_summary(isp):
         'available': isp.cards.filter(status=Card.AVAILABLE).count(),
         'purchase_total': stock_agg['cost'] or 0,
         'sold_count': sales['count'] or 0,
+        'customers': isp.orders.filter(status=Order.PAID).values('phone').distinct().count(),
         'sales_total': sales['revenue'] or 0,
         'sold_cost': sales['cost'] or 0,
         'paid_total': paid,
@@ -608,6 +566,14 @@ def manage_isps(request):
             selected = ISP.objects.filter(pk=int(isp_id)).first()
         except (TypeError, ValueError):
             pass
+    if request.method == 'POST' and request.POST.get('action') == 'delete' and selected:
+        from django.db.models.deletion import ProtectedError
+        try:
+            selected.delete()
+            messages.success(request, 'ISP deleted.')
+        except ProtectedError:
+            messages.error(request, 'This ISP has financial or inventory history. Deactivate it using Edit.')
+        return redirect('manage_isps')
     if request.method == 'POST' and request.POST.get('action') == 'isp':
         name = request.POST.get('name', '').strip()
         contact_name = request.POST.get('contact_name', '').strip()

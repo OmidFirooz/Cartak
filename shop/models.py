@@ -94,6 +94,8 @@ class ISP(models.Model):
 
 
 class Batch(models.Model):
+    received_date = models.DateField(default=timezone.localdate)
+
     label = models.CharField('نام دسته', max_length=80)
     created_at = models.DateTimeField(auto_now_add=True)
     note = models.CharField('یادداشت', max_length=200, blank=True)

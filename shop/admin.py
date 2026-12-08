@@ -1,7 +1,8 @@
+from django import forms
 from django.contrib import admin
 from django.contrib.auth.models import Group
 
-from .models import Card, ISP, Order, Package, SiteConfig
+from .models import Card, ISP, Order, Package, SiteConfig, Batch, ProviderPayment
 
 admin.site.site_header = 'Cartak administration'
 admin.site.site_title = 'Cartak'
@@ -27,14 +28,45 @@ class PackageAdmin(admin.ModelAdmin):
     list_editable = ('is_active', 'sort_order')
 
 
+class AdminCardForm(forms.ModelForm):
+    password = forms.CharField(required=False, widget=forms.PasswordInput(render_value=False),
+                               help_text='Enter a password for a new card. Leave empty to keep the current password.')
+
+    class Meta:
+        model = Card
+        exclude = ('password_enc',)
+
+    def clean(self):
+        data = super().clean()
+        if not self.instance.pk and not data.get('password'):
+            raise forms.ValidationError('A new card needs a password.')
+        return data
+
+    def save(self, commit=True):
+        card = super().save(commit=False)
+        if self.cleaned_data.get('password'):
+            card.password = self.cleaned_data['password']
+        if commit:
+            card.save()
+        return card
+
+
 @admin.register(Card)
 class CardAdmin(admin.ModelAdmin):
+    form = AdminCardForm
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and (obj is None or (obj.status == Card.AVAILABLE and obj.order_id is None))
+
+    def has_delete_permission(self, request, obj=None):
+        return obj is not None and obj.status == Card.AVAILABLE and obj.order_id is None and super().has_delete_permission(request, obj)
+
     list_display = ('username', 'serial_number', 'isp', 'package', 'price_afn', 'cost_afn', 'status', 'batch', 'sold_at')
     list_filter = ('status', 'isp', 'package', 'batch')
     search_fields = ('username', 'serial_number', 'isp__name')
     exclude = ('password_enc',)
-    readonly_fields = ('password_display', 'order', 'sold_at')
-    list_editable = ('isp', 'price_afn', 'cost_afn')
+    readonly_fields = ('password_display', 'order', 'sold_at', 'status')
+
 
     @admin.display(description='Card password (staff only)')
     def password_display(self, obj):
@@ -53,3 +85,17 @@ class OrderAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ISP)
+@admin.register(Batch)
+class BatchAdmin(admin.ModelAdmin):
+    list_display = ('label', 'received_date', 'note')
+    search_fields = ('label', 'note')
+    date_hierarchy = 'received_date'
+
+    def has_delete_permission(self, request, obj=None):
+        return obj is not None and not obj.cards.exists() and super().has_delete_permission(request, obj)
+
+
+@admin.register(ProviderPayment)
+class ProviderPaymentAdmin(admin.ModelAdmin):
+    list_display = ('isp', 'amount_afn', 'date', 'method', 'note')
+    list_filter = ('isp', 'method')

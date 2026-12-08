@@ -1,0 +1,4 @@
+{% extends 'shop/base.html' %}{% block wrapcls %}wide{% endblock %}{% block robots %}noindex,nofollow{% endblock %}{% block body %}{% include 'shop/manage/_nav.html' with nav='stock' %}<section class="card"><h2>Card {{ card.username }}</h2><p>{{ card.batch }} · {{ card.status }}</p>
+{% if editable %}<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Save card</button></form>
+<form method="post" onsubmit="return confirm('Delete this available card and remove its purchase cost from inventory?')">{% csrf_token %}<button class="btn danger" name="action" value="delete">Delete card</button></form>
+{% else %}<p>ISP {{ card.isp }} · Package {{ card.package }} · Cost {{ card.cost_afn }} AFN · Sale price {{ card.price_afn }} AFN</p><p>Serial {{ card.serial_number }}</p><p>Reserved and sold records keep their accounting history.</p>{% endif %}</section>{% endblock %}{% block js %}{% endblock %}

@@ -3,11 +3,18 @@
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='manual' %}
 <section class="card">
-  <h2 class="section-title">Record bank payment and deliver</h2>
+  <h2 class="section-title">Selected card</h2>
   <div class="kv"><span>Card username</span><b class="mono">{{ card.username }}</b></div>
   <div class="kv"><span>Sr.No</span><b class="mono">{{ card.serial_number|default:'—' }}</b></div>
   <div class="kv"><span>Package / ISP</span><b>{{ card.package.name_en|default:card.package.name }} · {{ card.package.data_gb }} GB / {{ card.isp.name }}</b></div>
   <div class="kv"><span>Customer price / your cost</span><b>{{ card.price_afn|money_lang:'en' }} / {{ card.cost_afn|money_lang:'en' }} AFN</b></div>
+  <label class="field"><span>Card details to send</span><textarea class="input" id="delivery" readonly>ISP: {{ card.isp.name }}
+Package: {{ card.package.name_en|default:card.package.name }}
+Username: {{ card.username }}
+Password: {{ card.password }}
+Serial: {{ card.serial_number }}</textarea></label>
+  <button type="button" class="btn ghost" onclick="var t=document.getElementById('delivery');t.select();navigator.clipboard.writeText(t.value).then(()=>this.textContent='Copied').catch(()=>this.textContent='Select and copy the text above')">Copy card details</button>
+  <p class="small">Copying details keeps the card available. Record paid immediately after verifying the customer payment.</p>
   <form method="post">{% csrf_token %}
     <label class="field"><span>Customer phone number</span><input class="input mono" type="tel" name="phone" inputmode="tel" placeholder="0791234567" required></label>
     <div class="form-grid">
@@ -16,7 +23,7 @@
     </div>
     <label class="field"><span>Bank reference (optional)</span><input class="input mono" name="reference" maxlength="100"></label>
     <label class="check-field"><input type="checkbox" name="confirmed_payment" required> I verified the payment arrived in my bank account.</label>
-    <button class="btn" type="submit">Record paid sale and reveal card</button>
+    <button class="btn" type="submit">Record paid</button>
   </form>
 </section>
 <a class="btn ghost" href="{% url 'manage_manual_sales' %}">Back to available cards</a>

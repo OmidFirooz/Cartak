@@ -2,8 +2,8 @@
 {% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}ISPs{% endblock %}
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='isps' %}
-<div class="settings-grid">
-  <section class="card">
+<button class="btn sm" type="button" onclick="document.getElementById('isp-form').hidden=false">Add ISP</button><div class="settings-grid">
+  <section class="card" id="isp-form" {% if not selected and not values %}hidden{% endif %}>
     <h2 class="section-title">{% if selected %}Edit ISP{% else %}Add an ISP{% endif %}</h2>
     <p class="small">Create each internet provider once. Select it from the card import form. ISP records with card or payment history can be deactivated, but not deleted.</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="isp"><input type="hidden" name="isp_id" value="{{ selected.pk|default:'' }}">
@@ -15,6 +15,7 @@
       <button class="btn" type="submit">Save ISP</button>
       {% if selected %}<a class="btn ghost" href="{% url 'manage_isps' %}" style="margin-top:8px">Cancel</a>{% endif %}
     </form>
+    {% if selected %}<form method="post" onsubmit="return confirm('Delete this ISP? Providers with history must be deactivated instead.')">{% csrf_token %}<input type="hidden" name="isp_id" value="{{ selected.pk }}"><button class="btn danger" name="action" value="delete">Delete ISP</button></form>{% endif %}
   </section>
   <section>
     <h2 class="section-title">Provider accounts</h2>

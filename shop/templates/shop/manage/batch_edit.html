@@ -1,0 +1,23 @@
+{% extends 'shop/base.html' %}{% block wrapcls %}wide{% endblock %}{% block robots %}noindex,nofollow{% endblock %}{% block body %}{% include 'shop/manage/_nav.html' with nav='import' %}<section class="card"><h2>{% if batch %}Edit {{ batch.label }}{% else %}Add batch{% endif %}</h2>
+<form method="post" enctype="multipart/form-data" id="batch-form">{% csrf_token %}{{ form.as_p }}
+{% if not batch %}<label class="field">ISP<select class="input" name="isp" required>{% for i in isps %}<option value="{{ i.pk }}" {% if request.POST.isp == i.pk|stringformat:'s' %}selected{% endif %}>{{ i.name }}</option>{% endfor %}</select></label>{% endif %}
+{% if batch %}<p>Set new selling prices for available cards below. Existing purchase costs and completed orders keep their recorded values.</p>{% endif %}
+{% for row in rows %}<details class="card" {% if row.text %}open{% endif %}><summary>{{ row.package.name_en|default:row.package.name }}</summary><div class="batch-line form-grid">
+{% if not batch %}<label class="field">Number of cards<input class="input quantity" type="number" min="0" name="quantity_{{ row.package.pk }}" value="{{ row.quantity }}"></label><label class="field">Purchase price per card<input class="input cost" type="number" min="0" name="cost_{{ row.package.pk }}" value="{{ row.cost }}"></label>{% endif %}
+<label class="field">Selling price per card<input class="input price" type="number" min="1" name="price_{{ row.package.pk }}" value="{{ row.price }}"></label>
+{% if not batch %}<label class="field">Or upload CSV<input type="file" accept=".csv" name="csv_{{ row.package.pk }}"></label><label class="field">Card details — username password serial per line<textarea class="input" name="text_{{ row.package.pk }}">{{ row.text }}</textarea></label><p class="line-total small"></p>{% endif %}</div></details>{% endfor %}
+{% if not batch %}<p id="batch-total"></p>{% endif %}<button class="btn">Save batch</button></form></section>
+{% if batch %}<section class="card tr"><h3>Batch details</h3><table><tr><th>ISP</th><th>Package</th><th>Cost</th><th>Sell</th><th>Status</th><th>Count</th></tr>{% for d in details %}<tr><td>{{ d.isp__name }}</td><td>{{ d.package__name_en|default:d.package__name }}</td><td>{{ d.cost_afn }}</td><td>{{ d.price_afn }}</td><td>{{ d.status }}</td><td>{{ d.count }}</td></tr>{% endfor %}</table><a href="{% url 'manage_stock' %}?batch={{ batch.pk }}">Manage individual cards</a></section>
+<form method="post" onsubmit="return confirm('Delete this batch and all its available cards?')">{% csrf_token %}<input type="hidden" name="label" value="{{ batch.label }}"><input type="hidden" name="received_date" value="{{ batch.received_date|date:'Y-m-d' }}"><button class="btn danger" name="action" value="delete">Delete batch</button></form>{% endif %}{% endblock %}{% block js %}<script>
+const form=document.getElementById('batch-form');
+function totals(){
+ let count=0,cost=0,revenue=0,profit=0;
+ document.querySelectorAll('.batch-line').forEach(row=>{
+  const q=Number(row.querySelector('.quantity')?.value||0),c=Number(row.querySelector('.cost')?.value||0),p=Number(row.querySelector('.price')?.value||0);
+  count+=q;cost+=q*c;revenue+=q*p;profit+=q*(p-c-Math.round(p*Number('{{ fee }}')/100));
+  const line=row.querySelector('.line-total');if(line)line.textContent='Purchase '+(q*c)+' AFN · Expected sales '+(q*p)+' AFN';
+ });
+ const total=document.getElementById('batch-total');if(total)total.textContent=count+' cards · Purchase '+cost+' AFN · Expected sales '+revenue+' AFN · Expected margin after fee '+profit+' AFN';
+}
+form.addEventListener('input',totals);totals();
+</script>{% endblock %}

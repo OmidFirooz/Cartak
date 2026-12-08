@@ -2,8 +2,8 @@
   <a href="{% url 'manage' %}" class="{% if nav == 'home' %}on{% endif %}">Dashboard</a>
   <a href="{% url 'manage_orders' %}" class="{% if nav == 'orders' %}on{% endif %}">Orders{% if attention %} <span class="nav-badge">{{ attention }}</span>{% endif %}</a>
   <a href="{% url 'manage_manual_sales' %}" class="{% if nav == 'manual' %}on{% endif %}">FMFB / Manual</a>
-  <a href="{% url 'manage_stock' %}" class="{% if nav == 'stock' %}on{% endif %}">Stock</a>
-  <a href="{% url 'manage_import' %}" class="{% if nav == 'import' %}on{% endif %}">Import cards</a>
+  <a href="{% url 'manage_stock' %}" class="{% if nav == 'stock' %}on{% endif %}">Cards</a>
+  <a href="{% url 'manage_batches' %}" class="{% if nav == 'import' %}on{% endif %}">Batches</a>
   <a href="{% url 'manage_isps' %}" class="{% if nav == 'isps' or nav == 'pay' %}on{% endif %}">ISPs</a>
   <a href="{% url 'manage_settings' %}" class="{% if nav == 'settings' %}on{% endif %}">Settings</a>
   <a class="nav-admin" href="/{{ ADMIN_PATH }}/">Django admin</a>

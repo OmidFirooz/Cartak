@@ -300,8 +300,10 @@ class ManageArea(Base):
     def test_dashboard_numbers_and_import_and_manual_confirm_and_settings(self):
         self.c.login(username='owner', password='Str0ng-Pass-123')
         r = self.c.post('/manage/import/', {
-            'package': self.pkg.id, 'isp': self.isp.id, 'price_afn': 40, 'cost_afn': 35,
-            'text': '1001 2001 70101\n1002 2002 70102', 'label': 't', 'act': 'import',
+            'isp': self.isp.id, 'label': 't', 'received_date': '2026-12-08',
+            'quantity_%s' % self.pkg.pk: 2, 'cost_%s' % self.pkg.pk: 35,
+            'price_%s' % self.pkg.pk: 40,
+            'text_%s' % self.pkg.pk: '1001 2001 70101\n1002 2002 70102',
         })
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.pkg.available_count(), 2)

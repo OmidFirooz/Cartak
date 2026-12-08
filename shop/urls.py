@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import views
+from . import views, inventory
 
 urlpatterns = [
     path('service-worker.js', views.service_worker, name='service_worker'),
@@ -19,8 +19,11 @@ urlpatterns = [
     path('manage/', views.dashboard, name='manage'),
     path('manage/orders/', views.orders, name='manage_orders'),
     path('manage/orders/<int:pk>/', views.order_manage, name='manage_order'),
-    path('manage/stock/', views.stock, name='manage_stock'),
-    path('manage/import/', views.import_cards, name='manage_import'),
+    path('manage/stock/', inventory.cards, name='manage_stock'),
+    path('manage/import/', inventory.batch_edit, name='manage_import'),
+    path('manage/batches/', inventory.batches, name='manage_batches'),
+    path('manage/batches/<int:pk>/', inventory.batch_edit, name='manage_batch_edit'),
+    path('manage/cards/<int:pk>/', inventory.card_edit, name='manage_card_edit'),
     path('manage/manual-sales/', views.manual_sales, name='manage_manual_sales'),
     path('manage/manual-sales/<int:card_id>/', views.manual_sale, name='manage_manual_sale'),
     path('manage/payments/', views.provider_payments, name='manage_payments'),
