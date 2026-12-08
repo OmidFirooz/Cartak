@@ -396,10 +396,24 @@ tbody tr:last-child td { border-bottom: 0; }
 }
 /* Inventory editor forms */
 .card form p label{display:block;color:var(--muted)}
-.card form p input,.card form p select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--s1);color:var(--ink);padding:8px;font:inherit}
+.card form p input,.card form p select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:8px;font:inherit}
 .card .errorlist{color:var(--bad)}
 [hidden]{display:none!important}
 
 .settings-grid:has(#isp-form[hidden]){grid-template-columns:1fr}
 #batch-form summary{cursor:pointer;font-weight:700}
-#batch-total{position:sticky;bottom:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--s1);color:var(--ink)}
+#batch-total{position:sticky;bottom:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
+
+/* Keep the actions separate from the responsive grid of filter fields. */
+.manage-heading, .filter-actions { display: flex; align-items: center; gap: 12px; }
+.manage-heading { justify-content: space-between; }
+.manage-heading h2, .inventory-filters h3 { margin: 0; }
+.inventory-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.inventory-fields .field { min-width: 0; margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.inventory-fields .input { min-width: 0; }
+[data-t="dark"] .inventory-fields, [data-t="dark"] #batch-form { color-scheme: dark; }
+.filter-actions { padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.csv-result { color: var(--muted); font-weight: normal; }
+.csv-result[data-error] { color: var(--bad); }
+@media(max-width:700px){ .inventory-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:420px){ .inventory-fields { grid-template-columns:minmax(0,1fr); } }

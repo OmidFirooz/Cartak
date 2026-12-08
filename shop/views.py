@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
@@ -29,10 +30,8 @@ staff_required = user_passes_test(lambda u: u.is_active and u.is_staff, login_ur
 
 
 def service_worker(request):
-    response = HttpResponse(
-        "self.addEventListener('install',function(event){event.waitUntil(self.skipWaiting())});"
-        "self.addEventListener('activate',function(event){event.waitUntil(self.clients.claim())});",
-        content_type='application/javascript; charset=utf-8')
+    response = HttpResponse(render_to_string('shop/service-worker.js'),
+                            content_type='application/javascript; charset=utf-8')
     response['Service-Worker-Allowed'] = '/'
     response['Cache-Control'] = 'no-cache'
     return response

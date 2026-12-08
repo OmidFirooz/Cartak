@@ -97,6 +97,7 @@ def batches(request):
 
 
 @staff_required
+@never_cache
 def batch_edit(request, pk=None):
     batch = get_object_or_404(Batch, pk=pk) if pk else None
     form = BatchForm(request.POST or None, instance=batch)
@@ -133,6 +134,8 @@ def batch_edit(request, pk=None):
                         except (KeyError, UnicodeError, csv.Error, TypeError):
                             raise ValueError('CSV needs username,password,serial_number columns.')
                         row['text'] = text
+                        if not row['quantity'].strip():
+                            row['quantity'] = str(sum(bool(line.strip()) for line in text.splitlines()))
                     if batch:
                         raw_price = row['price'].strip()
                         if raw_price:

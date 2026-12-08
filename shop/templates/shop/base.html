@@ -20,7 +20,7 @@
   </a>
   {% block top_navigation %}{% endblock %}
   <span class="sp"></span>
-  <button class="ibtn" id="install-app" type="button" aria-label="Install Cartak" title="Install Cartak" style="display:none">↓</button>
+  <button class="ibtn" id="install-app" type="button" aria-label="Install Cartak" title="Install Cartak" hidden data-ios-help="{% if ui_lang == 'en' %}Open Cartak in Safari, tap Share, then Add to Home Screen.{% elif ui_lang == 'ps' %}کارتک په Safari کې خلاص کړئ، Share ووهئ او بیا Add to Home Screen وټاکئ.{% else %}کارتک را در Safari باز کنید، روی Share بزنید و Add to Home Screen را انتخاب کنید.{% endif %}">↓</button>
   {% block language_picker %}{% if not is_management %}<form class="lang-switch" method="post" action="{% url 'set_language' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><label class="sr-only" for="language">Language</label><select id="language" name="language" onchange="this.form.submit()"><option value="fa" {% if ui_lang == 'fa' %}selected{% endif %}>دری</option><option value="ps" {% if ui_lang == 'ps' %}selected{% endif %}>پښتو</option><option value="en" {% if ui_lang == 'en' %}selected{% endif %}>English</option></select></form>{% endif %}{% endblock %}
   <button class="ibtn" id="th" type="button" aria-label="{{ 'تغییر حالت شب/روز'|t:ui_lang }}">☾</button>
 </header>
@@ -29,7 +29,7 @@
 </div>
 <script>
 (function(){var b=document.getElementById('th'),r=document.documentElement;function sync(){if(b)b.textContent=r.dataset.t==='dark'?'☀':'☾';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=r.dataset.t==='dark'?'#14191D':'#EAECE9'}sync();if(b)b.onclick=function(){r.dataset.t=r.dataset.t==='dark'?'light':'dark';sync();try{localStorage.setItem('cy_t',r.dataset.t)}catch(e){}}})();
-(function(){var button=document.getElementById('install-app'),promptEvent;if(!button)return;window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();promptEvent=event;button.style.display='inline-flex'});button.addEventListener('click',async function(){if(!promptEvent)return;promptEvent.prompt();await promptEvent.userChoice;promptEvent=null;button.style.display='none'});window.addEventListener('appinstalled',function(){button.style.display='none';promptEvent=null});if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('/service-worker.js').catch(function(){});});})();
 </script>
+<script src="{% static 'shop/install.js' %}" defer></script>
 {% block js %}{% endblock %}
 </body></html>
