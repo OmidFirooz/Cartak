@@ -1,0 +1,22 @@
+{% extends 'shop/base.html' %}
+{% block wrapcls %}wide{% endblock %}{% block robots %}noindex,nofollow{% endblock %}
+{% block body %}
+{% include 'shop/manage/_nav.html' with nav='stock' %}
+<section class="card card-inspector">
+  <header class="manage-heading"><h2>{{ card.username }}</h2><span class="badge">{{ card.status|title }}</span></header>
+  <div class="kv"><span>Provider / package</span><b>{{ card.isp }} · {{ card.package.name_en|default:card.package.name }}</b></div>
+  <div class="kv"><span>Batch</span><b>{{ card.batch|default:'—' }}</b></div>
+  <div class="kv"><span>Serial number</span><b dir="ltr">{{ card.support_serial|default:'—' }}</b></div>
+  {% if card.serial_number %}<div class="kv"><span>Previous serial</span><b>{{ card.serial_number }}</b></div>{% endif %}
+  <div class="kv"><span>Password</span><b dir="ltr">{{ card.password }}</b></div>
+  <div class="kv"><span>Purchase / selling price</span><b>{{ card.cost_afn }} / {{ card.price_afn }} AFN</b></div>
+  {% if request.GET.delete and card.editable_stock %}
+    <form method="post" action="{% url 'manage_card_edit' card.pk %}">{% csrf_token %}
+      <p>Delete this card permanently and remove its purchase cost from inventory?</p>
+      <button class="btn danger sm" name="action" value="delete">Delete card</button>
+      <a href="{% url 'manage_card_detail' card.pk %}">Cancel</a>
+    </form>
+  {% elif card.editable_stock %}<a class="btn sm" href="{% url 'manage_card_edit' card.pk %}">Edit card</a>{% endif %}
+  <a class="btn ghost sm" href="{% url 'manage_stock' %}{% if card.batch_id %}?batch={{ card.batch_id }}{% endif %}">Back to cards</a>
+</section>
+{% endblock %}

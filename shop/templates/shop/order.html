@@ -1,4 +1,4 @@
-{% extends 'shop/base.html' %}{% load fa ui %}
+{% extends 'shop/base.html' %}{% load fa ui static %}
 {% block title %}{{ 'شمارهٔ سفارش'|t:ui_lang }} {{ order.number|number_lang:ui_lang }} · {{ shop_name }}{% endblock %}
 {% block robots %}noindex,nofollow{% endblock %}
 {% block sub %}{{ 'شمارهٔ سفارش'|t:ui_lang }} {{ order.number|number_lang:ui_lang }}{% endblock %}
@@ -8,39 +8,8 @@
   <h3 style="text-align:center;margin:0 0 4px">{{ 'پرداخت تأیید شد'|t:ui_lang }}</h3>
   <p class="small" style="text-align:center;margin:0 0 12px">{{ 'کارت شما آماده است. این صفحه را ذخیره کنید یا اطلاعات را جایی بنویسید.'|t:ui_lang }}</p>
 
-  <div class="cred-box" id="cardReceipt">
-    <div class="kv">
-      <span>{{ 'نام کاربری'|t:ui_lang }}</span>
-      <span class="cred-actions">
-        <b id="u">{{ card.username }}</b>
-        <button class="copy-icon-btn" type="button" data-copy="u" aria-label="{{ 'کپی'|t:ui_lang }}">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        </button>
-      </span>
-    </div>
-    <div class="kv">
-      <span>{{ 'رمز'|t:ui_lang }}</span>
-      <span class="cred-actions">
-        <b id="pw">{{ card.password }}</b>
-        <button class="copy-icon-btn" type="button" data-copy="pw" aria-label="{{ 'کپی'|t:ui_lang }}">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        </button>
-      </span>
-    </div>
-    {% if card.serial_number %}
-    <div class="kv">
-      <span>Sr.No</span>
-      <span class="cred-actions">
-        <b id="sr">{{ card.serial_number }}</b>
-        <button class="copy-icon-btn" type="button" data-copy="sr" aria-label="{{ 'کپی'|t:ui_lang }}">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        </button>
-      </span>
-    </div>
-    {% endif %}
-  </div>
-
-  <button class="btn" type="button" id="downloadCardBtn" style="margin-bottom:10px">
+  {% include 'shop/paid_card.html' %}
+  <button class="btn" type="button" id="downloadCardBtn" data-error="{% if ui_lang == 'en' %}Download failed. Try again or take a screenshot.{% elif ui_lang == 'ps' %}ډاونلوډ ناکام شو. بیا هڅه وکړئ یا سکرین‌شاټ واخلئ.{% else %}دانلود نشد. دوباره تلاش کنید یا از کارت عکس صفحه بگیرید.{% endif %}" style="margin-bottom:10px">
     {% if ui_lang == 'en' %}Download Card Image{% elif ui_lang == 'ps' %}د کارت انځور ډاونلوډ{% else %}دانلود تصویر کارت{% endif %} ↓
   </button>
 
@@ -88,32 +57,8 @@
 {% endif %}
 {% endblock %}
 {% block js %}
+{% if order.status == 'paid' and card %}<script defer src="{% static 'shop/receipt.js' %}"></script>{% endif %}
 <script>
-document.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){
-  var t=document.getElementById(b.dataset.copy).textContent;
-  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(function(){
-    var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
-    try{document.execCommand('copy');}catch(e){}a.remove();
-  });
-  var orig=b.innerHTML;b.classList.add('copied');b.innerHTML='✓';
-  setTimeout(function(){b.classList.remove('copied');b.innerHTML=orig;},1400);
-};});
-{% if order.status == 'paid' and card %}
-(function(){
-  var btn=document.getElementById('downloadCardBtn');if(!btn)return;
-  btn.onclick=function(){
-    var c=document.createElement('canvas');c.width=720;c.height=430;var x=c.getContext('2d');
-    x.fillStyle='#222A2F';x.fillRect(0,0,720,430);
-    x.fillStyle='#69BDB0';x.font='bold 24px sans-serif';x.fillText('CARTAK · {{ order.isp.name|escapejs }}',38,56);
-    x.fillStyle='#F3F5F1';x.font='bold 34px sans-serif';x.fillText('{{ order.package.name_en|default:order.package.name|escapejs }} · {{ order.price_afn }} AFN',38,112);
-    x.fillStyle='rgba(255,255,255,0.08)';x.fillRect(38,145,644,195);
-    x.fillStyle='#98A4A6';x.font='bold 20px sans-serif';x.fillText('Username',60,192);x.fillText('Password',60,252);x.fillText('Sr.No',60,312);
-    x.fillStyle='#69BDB0';x.font='bold 28px monospace';x.fillText('{{ card.username|escapejs }}',260,194);x.fillText('{{ card.password|escapejs }}',260,254);x.fillText('{{ card.serial_number|default:"—"|escapejs }}',260,314);
-    x.fillStyle='#98A4A6';x.font='18px sans-serif';x.fillText('Order #{{ order.number }}',38,392);
-    var a=document.createElement('a');a.download='cartak-{{ order.number }}.png';a.href=c.toDataURL('image/png');a.click();
-  };
-})();
-{% endif %}
 {% if order.status == 'pending' or order.status == 'attention' %}
 (function(){var n=0,url='{% url "order_status" order.code %}';
  function tick(){n++;fetch(url,{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j.status!==('{{ order.status }}'))location.replace(location.pathname);}).catch(function(){});

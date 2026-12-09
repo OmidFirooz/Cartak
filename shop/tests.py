@@ -62,7 +62,7 @@ class PhoneAndImport(Base):
             self.assertIsNone(services.normalize_phone(bad), bad)
 
     def test_import_parse_and_dedupe_with_serial(self):
-        txt = '۱۲۳۴۵ ۶۷۸۹۰ ۷۰۲۵۹\n23456,11111,70260\n34567\t22222\t70261\nincomplete row\n12345 99999 70262\n\n45678;33333;70263'
+        txt = '۱۲۳۴۵ ۶۷۸۹۰ ۷۰۲۵۹\n23456,11111\n34567\t22222\t70261\nincomplete\n12345 99999 70262\n\n45678;33333;70263'
         pv = services.preview_import(txt)
         self.assertEqual([len(pv['fresh']), len(pv['dup_paste']), len(pv['invalid'])], [4, 1, 1])
         n, _ = services.import_cards(self.pkg, txt, 'دسته', self.isp, 100, 80)
@@ -99,7 +99,8 @@ class OrderFlow(Base):
         page = self.c.get('/o/%s/' % o.code).content.decode()
         self.assertIn(card.username, page)
         self.assertIn(card.password, page)
-        self.assertIn(card.serial_number, page)
+        self.assertIn(card.support_serial, page)
+        self.assertIn('id="cardReceipt"', page)
 
     def test_card_not_shown_before_payment(self):
         cards = mk_cards(self.pkg, self.isp, 1)

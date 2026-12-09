@@ -1,4 +1,4 @@
-{% extends 'shop/base.html' %}{% load fa ui %}
+{% extends 'shop/base.html' %}{% load fa ui static %}
 {% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}Settings &amp; packages{% endblock %}
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='settings' %}
@@ -8,10 +8,13 @@
     <p class="small">Controls net profit calculation, low-stock alerts, and customer WhatsApp contact.</p>
     <form method="post">{% csrf_token %}<input type="hidden" name="action" value="operations">
       <div class="form-grid">
+        <label class="field"><span>FMFB minimum order (AFN)</span><input class="input" name="fmfb_min_afn" type="number" min="0" max="2147483647" step="1" value="{{ cfg.fmfb_min_afn }}" required><small>Enter 0 to allow every package.</small></label>
         <label class="field"><span>HesabPay fee (%)</span><input class="input" name="gateway_fee_percent" type="number" step="0.01" min="0" max="99.99" value="{{ cfg.gateway_fee_percent }}" required></label>
         <label class="field"><span>Low stock threshold</span><input class="input" name="low_stock" type="number" min="0" step="1" value="{{ cfg.low_stock }}" required></label>
       </div>
       <label class="field"><span>WhatsApp support number</span><input class="input mono" name="whatsapp" maxlength="20" value="{{ cfg.whatsapp }}" placeholder="0793708179"></label>
+      <label class="check-field"><input type="checkbox" name="offer_momo" {% if cfg.offer_momo %}checked{% endif %}> Offer ATOMA Pay (MoMo) through WhatsApp</label>
+      <p class="small">Enable this once your ATOMA merchant wallet is ready. Confirm stock, share your merchant number and verify the payment before recording the sale.</p>
       <button class="btn" type="submit">Save operations settings</button>
     </form>
   </section>
@@ -62,12 +65,17 @@
       {% if selected %}<a class="btn ghost" href="{% url 'manage_settings' %}" style="margin-top:8px">Cancel editing</a>{% endif %}
     </form>
   </section>
-  <section class="card">
+  <section class="card selection">
     <h2 class="section-title">Packages</h2>
+    <form method="post" id="selected-packages" class="selection-bar">{% csrf_token %}
+      <label><input type="checkbox" data-select-all> Select all packages</label><output aria-live="polite">0 selected</output>
+      <select name="action" class="input" aria-label="Package action" required><option value="">Choose action</option><option value="enable">Show to customers</option><option value="disable">Hide from customers</option></select>
+      <button class="btn sm" type="submit">Apply</button>
+    </form>
     <div class="package-list">
       {% for p in packages %}
       <div class="kv">
-        <div><strong>{{ p.name }}</strong> {% if not p.is_active %}<span class="badge">Inactive</span>{% endif %}<div class="small">{{ p.data_gb }} GB · EN: {{ p.name_en|default:'—' }}</div></div>
+        <div><label><input type="checkbox" form="selected-packages" name="selected" value="{{ p.pk }}"> <strong>{{ p.name }}</strong></label> {% if not p.is_active %}<span class="badge">Inactive</span>{% endif %}<div class="small">{{ p.data_gb }} GB · EN: {{ p.name_en|default:'—' }}</div></div>
         <div class="package-actions">
           <a class="btn ghost sm" href="?edit={{ p.pk }}">Edit</a>
           <form method="post" onsubmit="return confirm('Delete or deactivate this package?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="package_id" value="{{ p.pk }}"><button class="btn danger sm" type="submit">Delete</button></form>
@@ -79,6 +87,7 @@
 </div>
 {% endblock %}
 {% block js %}
+<script defer src="{% static 'shop/selection.js' %}"></script>
 <script>
 (function(){var btns=document.querySelectorAll('#langTabs button'),panes=document.querySelectorAll('[data-pane]');
 btns.forEach(function(b){b.onclick=function(){btns.forEach(function(x){x.classList.remove('on');});b.classList.add('on');

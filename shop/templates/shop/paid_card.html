@@ -1,0 +1,40 @@
+{% load ui %}
+<div class="receipt-stage">
+  <svg xmlns="http://www.w3.org/2000/svg" id="cardReceipt" width="840" height="520"
+       viewBox="0 0 840 520" direction="ltr" font-family="Arial, sans-serif" role="img"
+       aria-labelledby="receipt-title" data-order="{{ order.number|stringformat:'d' }}">
+    <title id="receipt-title">Cartak · {{ order.package|package_name:ui_lang }} · {{ card.support_serial }}</title>
+    <defs>
+      <linearGradient id="receipt-face" x2="1" y2="1" gradientUnits="objectBoundingBox">
+        <stop stop-color="#343f46"/><stop offset=".55" stop-color="#242c31"/><stop offset="1" stop-color="#191f23"/>
+      </linearGradient>
+    </defs>
+    <rect x="4" y="10" width="832" height="508" rx="39" fill="#13191d"/>
+    <rect x="4" y="2" width="832" height="506" rx="39" fill="url(#receipt-face)" stroke="#47545b" stroke-width="2"/>
+    <path d="m625 35 145 102-145 101" fill="none" stroke="#fff" opacity=".045" stroke-width="54"/>
+    <g transform="translate(43 39) scale(.078)">
+      <path fill="#F5F6F3" d="M112 2c27 0 48 8 70 26l297 216c15 11 22 24 22 34s-7 23-22 34L182 528c-22 17-43 24-70 24C50 552 0 502 0 440v-83c43 0 76-34 76-77S43 203 0 203v-89C0 52 50 2 112 2Z M296 2h365c59 0 107 49 107 109v89c-43 0-76 35-76 78s33 77 76 77v85c0 62-48 112-107 112H296l272-243c14-12 22-25 22-34s-8-22-22-33L296 2Z"/>
+      <path fill="#69bdb0" d="M219 137c-19 0-33 14-33 33v214c0 20 14 34 33 34 8 0 16-3 23-9l130-101c18-14 18-34 0-48L242 146c-7-6-15-9-23-9Z"/>
+    </g>
+    <text x="119" y="73" fill="#f5f6f3" font-size="34" font-weight="700">CARTAK</text>
+    <text x="785" y="73" text-anchor="end" fill="#87cdbf" font-size="29">{{ order.price_afn }} AFN</text>
+    <path d="M42 105h756" stroke="#465157"/>
+    <text x="44" y="166" fill="#f5f6f3" font-weight="700" font-size="44" data-fit="735">{{ order.package|package_name:ui_lang }}</text>
+    <text x="44" y="205" fill="#b9c9c7" font-size="27" data-fit="735">{{ order.isp.name }}</text>
+    <rect x="42" y="231" width="756" height="154" rx="20" fill="#303a40" stroke="#455158"/>
+    <g font-size="24" fill="#d1dbd8"><text x="65" y="288">{{ 'نام کاربری'|t:ui_lang }}</text><text x="65" y="350">{{ 'رمز'|t:ui_lang }}</text></g>
+    <g text-anchor="end" font-family="monospace" font-size="34" fill="#fff">
+      <text id="u" x="773" y="290" data-fit="534">{{ card.username }}</text>
+      <text id="pw" x="773" y="352" data-fit="534">{{ card.password }}</text>
+    </g>
+    <path d="M42 420h756" stroke="#58636a" stroke-dasharray="6 7"/>
+    <text x="44" y="467" font-family="monospace" fill="#87cdbf" font-size="26" id="sr">{{ card.support_serial }}</text>
+    <text x="789" y="467" text-anchor="end" font-size="24" fill="#c4cecc">#{{ order.number }}</text>
+  </svg>
+</div>
+<div class="receipt-actions">
+  <button type="button" class="btn ghost sm" data-copy="u">{{ 'کپی'|t:ui_lang }} · {{ 'نام کاربری'|t:ui_lang }}</button>
+  <button type="button" class="btn ghost sm" data-copy="pw">{{ 'کپی'|t:ui_lang }} · {{ 'رمز'|t:ui_lang }}</button>
+  <button type="button" class="btn ghost sm" data-copy="sr">{{ 'کپی'|t:ui_lang }} · {{ card.support_serial }}</button>
+  <span role="status" class="small" id="copy-status" data-success="{{ 'کپی شد ✓'|t:ui_lang }}"></span>
+</div>

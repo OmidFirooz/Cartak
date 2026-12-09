@@ -251,6 +251,9 @@ def orders(request):
             | Q(cards__username__icontains=q)
             | Q(cards__serial_number__icontains=q)
         )
+        card_id = Card.id_from_serial(dq)
+        if card_id is not None:
+            cond |= Q(cards__pk=card_id)
         if dq.isdigit():
             cond |= Q(phone__contains=dq)
             num = int(dq)
@@ -411,7 +414,7 @@ def manual_sales(request):
 @never_cache
 def manual_sale(request, card_id):
     card = get_object_or_404(Card.objects.select_related('package', 'isp'), pk=card_id, status=Card.AVAILABLE)
-    methods = ('FMFB bank transfer', 'Azizi Bank', 'Pashtany Bank', 'AfPay', 'Other bank')
+    methods = ('FMFB bank transfer', 'Azizi Bank', 'Pashtany Bank', 'AfPay', 'ATOMA Pay (MoMo)', 'Other bank')
     if request.method == 'POST':
         phone = services.normalize_phone(request.POST.get('phone', ''))
         method = request.POST.get('method', '')
@@ -425,7 +428,7 @@ def manual_sale(request, card_id):
         elif method not in methods:
             messages.error(request, 'Select the bank or payment method.')
         elif request.POST.get('confirmed_payment') != 'on':
-            messages.error(request, 'Confirm that you verified the transfer in your bank account.')
+            messages.error(request, 'Confirm that you verified the transfer in your bank account or wallet.')
         elif amount != card.price_afn:
             messages.error(request, 'Amount received must match the card price. Confirm the transfer before recording this sale.')
         else:
@@ -461,6 +464,16 @@ def manual_sale(request, card_id):
     })
 
 
+def update_availability(request, model):
+    ids = request.POST.getlist('selected')
+    if not ids or any(not pk.isascii() or not pk.isdigit() or len(pk) > 19 for pk in ids):
+        messages.error(request, 'Select one or more entries on the list.')
+        return
+    active = request.POST['action'] == 'enable'
+    count = model.objects.filter(pk__in=ids).update(is_active=active)
+    messages.success(request, f'{count} {model.__name__} records updated.')
+
+
 @staff_required
 def manage_settings(request):
     packages = Package.objects.all()
@@ -473,21 +486,29 @@ def manage_settings(request):
             selected = None
     if request.method == 'POST':
         action = request.POST.get('action')
+        if action in ('enable', 'disable'):
+            update_availability(request, Package)
+            return redirect('manage_settings')
         if action == 'operations':
             cfg = SiteConfig.get()
             try:
-                low_stock = int(services.digits(request.POST.get('low_stock', cfg.low_stock)))
-                fee_pct = Decimal(services.digits(request.POST.get('gateway_fee_percent', cfg.gateway_fee_percent)))
+                low_stock = int(services.digits(request.POST.get('low_stock', str(cfg.low_stock))))
+                fmfb_min = int(services.digits(request.POST.get('fmfb_min_afn', str(cfg.fmfb_min_afn))))
+                if not 0 <= fmfb_min <= 2147483647:
+                    raise ValueError
+                cfg.fmfb_min_afn = fmfb_min
+                fee_pct = Decimal(services.digits(request.POST.get('gateway_fee_percent', str(cfg.gateway_fee_percent))))
                 if low_stock < 0 or low_stock > 10000 or fee_pct < 0 or fee_pct >= 100:
                     raise ValueError
                 cfg.low_stock = low_stock
                 cfg.gateway_fee_percent = fee_pct
-                cfg.whatsapp = request.POST.get('whatsapp', '').strip()[:20]
+                cfg.whatsapp = request.POST.get('whatsapp', cfg.whatsapp).strip()[:20]
+                cfg.offer_momo = request.POST.get('offer_momo') == 'on'
                 cfg.save()
                 messages.success(request, 'Operations & gateway fee settings saved.')
                 return redirect('manage_settings')
             except (ValueError, InvalidOperation):
-                messages.error(request, 'Enter a valid low-stock threshold and gateway fee percentage (0–99.99).')
+                messages.error(request, 'Check the FMFB minimum, low-stock threshold and gateway fee (0–99.99%).')
         elif action == 'site':
             cfg = SiteConfig.get()
             for field, limit in (('shop_name', 60), ('shop_name_en', 60), ('shop_name_ps', 60),
@@ -557,6 +578,9 @@ def _isp_summary(isp):
 
 @staff_required
 def manage_isps(request):
+    if request.method == 'POST' and request.POST.get('action') in ('enable', 'disable'):
+        update_availability(request, ISP)
+        return redirect('manage_isps')
     selected = None
     values = None
     isp_id = request.GET.get('edit') or request.POST.get('isp_id')

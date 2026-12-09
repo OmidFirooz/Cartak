@@ -23,11 +23,13 @@
       <div class="cred-box">
         <div class="kv"><span>Username</span><b>{{ card.username }}</b></div>
         <div class="kv"><span>Password</span><b>{{ card.password }}</b></div>
-        <div class="kv"><span>Sr.No</span><b>{{ card.serial_number|default:'—' }}</b></div>
+        <div class="kv"><span>Sr.No</span><b>{{ card.support_serial|default:'—' }}</b></div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn ghost sm" id="copyCredsBtn">Copy for WhatsApp</button>
-        <a class="btn sm" href="https://wa.me/93{{ order.phone|slice:'1:' }}?text=Cartak%20Card%20%23{{ order.number }}%0AISP%3A%20{{ order.isp.name|urlencode }}%0APackage%3A%20{{ order.package.name_en|default:order.package.name|urlencode }}%0AUsername%3A%20{{ card.username|urlencode }}%0APassword%3A%20{{ card.password|urlencode }}%0ASr.No%3A%20{{ card.serial_number|default:'-'|urlencode }}" target="_blank" rel="noopener">Send on WhatsApp</a>
+        {% if order.status == 'paid' %}<a class="btn ghost sm" id="customerCard" href="{% url 'order' order.code %}">Open customer card</a>
+        <button type="button" class="btn ghost sm" id="copyReceipt">Copy private card link</button>{% endif %}
+        <a class="btn sm" href="https://wa.me/93{{ order.phone|slice:'1:' }}?text=Cartak%20Card%20%23{{ order.number }}%0AISP%3A%20{{ order.isp.name|urlencode }}%0APackage%3A%20{{ order.package.name_en|default:order.package.name|urlencode }}%0AUsername%3A%20{{ card.username|urlencode }}%0APassword%3A%20{{ card.password|urlencode }}%0ASr.No%3A%20{{ card.support_serial|default:'-'|urlencode }}" target="_blank" rel="noopener">Send on WhatsApp</a>
       </div>
     </div>
     {% endif %}
@@ -59,8 +61,18 @@
 {% block js %}
 {% if card %}
 <script>
+const copyReceipt = document.getElementById('copyReceipt');
+if (copyReceipt) copyReceipt.onclick = async () => {
+  const link = document.getElementById('customerCard');
+  try {
+    await navigator.clipboard.writeText(link.href);
+    copyReceipt.textContent = 'Link copied';
+  } catch {
+    window.prompt('Copy this link for the buyer', link.href);
+  }
+};
 (function(){var b=document.getElementById('copyCredsBtn');if(!b)return;b.onclick=function(){
-  var t="Cartak Card #{{ order.number }}\nISP: {{ order.isp.name|escapejs }}\nPackage: {{ order.package.name_en|default:order.package.name|escapejs }}\nUsername: {{ card.username|escapejs }}\nPassword: {{ card.password|escapejs }}\nSr.No: {{ card.serial_number|default:'—'|escapejs }}";
+  var t="Cartak Card #{{ order.number }}\nISP: {{ order.isp.name|escapejs }}\nPackage: {{ order.package.name_en|default:order.package.name|escapejs }}\nUsername: {{ card.username|escapejs }}\nPassword: {{ card.password|escapejs }}\nSr.No: {{ card.support_serial|default:'—'|escapejs }}";
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(function(){});
   var o=b.textContent;b.textContent='Copied ✓';setTimeout(function(){b.textContent=o;},1400);
 };})();

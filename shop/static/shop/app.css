@@ -417,3 +417,45 @@ tbody tr:last-child td { border-bottom: 0; }
 .csv-result[data-error] { color: var(--bad); }
 @media(max-width:700px){ .inventory-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:420px){ .inventory-fields { grid-template-columns:minmax(0,1fr); } }
+
+.selection-bar, .row-actions, .receipt-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.selection-bar { padding:10px 0 14px; border-bottom:1px solid var(--line); }
+.selection-bar .input { width:auto; height:38px; }
+.selection-bar output, .credential-editor small { color:var(--muted); font-size:13px; }
+.selection input[type=checkbox] { width:17px; height:17px; vertical-align:middle; accent-color:var(--brand); }
+.action-cell { text-align:end; }
+.row-actions { justify-content:flex-end; flex-wrap:nowrap; }
+.row-actions a { padding:4px 6px; }
+.delete-link { color:var(--bad); }
+.card-inspector { max-width:780px; margin-inline:auto; }
+.card-inspector .btn { margin-block-start:12px; }
+.card-inspector .field input, .card-inspector .field select {
+  width:100%; min-height:44px; padding-inline:10px; border:1px solid var(--line-strong);
+  border-radius:10px; background:var(--surface); color:var(--ink); font:inherit;
+}
+.credential-editor { grid-column:1 / -1; min-width:0; }
+.credential-list { padding-inline-start:2rem; }
+.credential-list li { padding-block:8px; border-bottom:1px solid var(--line); }
+.credential-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:10px; align-items:end; }
+.credential-row label { font-size:13px; color:var(--muted); }
+.credential-row .btn { width:auto; }
+.receipt-stage { margin:18px auto; max-width:540px; perspective:1100px; }
+#cardReceipt { width:100%; height:auto; display:block; transform:rotateX(3deg); filter:drop-shadow(0 10px 8px rgba(0,0,0,.18)); }
+.receipt-actions { justify-content:center; margin-block:12px; }
+.receipt-actions [role=status]:empty { display:none; }
+.is-loading::after, #downloadCardBtn[aria-busy=true]::after {
+  content:''; display:inline-block; width:1em; height:1em; flex:none; vertical-align:middle;
+  margin-inline-start:.35em; border:2px solid currentColor; border-inline-end-color:transparent;
+  border-radius:50%; animation:cartak-spin .75s linear infinite;
+}
+.btn:active { transform:translateY(1px); }
+.btn:disabled { opacity:.65; cursor:default; }
+@keyframes cartak-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) {
+  .is-loading::after, #downloadCardBtn[aria-busy=true]::after { animation:none; }
+  #cardReceipt { transform:none; }
+}
+@media(max-width:560px) {
+  .credential-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .credential-row button { grid-column:1/-1; justify-self:end; }
+}

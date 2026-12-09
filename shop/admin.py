@@ -56,17 +56,23 @@ class CardAdmin(admin.ModelAdmin):
     form = AdminCardForm
 
     def has_change_permission(self, request, obj=None):
-        return super().has_change_permission(request, obj) and (obj is None or (obj.status == Card.AVAILABLE and obj.order_id is None))
+        return super().has_change_permission(request, obj) and (obj is None or obj.editable_stock)
 
     def has_delete_permission(self, request, obj=None):
-        return obj is not None and obj.status == Card.AVAILABLE and obj.order_id is None and super().has_delete_permission(request, obj)
+        return obj is not None and obj.editable_stock and super().has_delete_permission(request, obj)
 
-    list_display = ('username', 'serial_number', 'isp', 'package', 'price_afn', 'cost_afn', 'status', 'batch', 'sold_at')
+    list_display = ('username', 'support_serial', 'isp', 'package', 'price_afn', 'cost_afn', 'status', 'batch', 'sold_at')
     list_filter = ('status', 'isp', 'package', 'batch')
     search_fields = ('username', 'serial_number', 'isp__name')
     exclude = ('password_enc',)
-    readonly_fields = ('password_display', 'order', 'sold_at', 'status')
+    readonly_fields = ('support_serial', 'serial_number', 'password_display', 'order', 'sold_at', 'status')
 
+    def get_search_results(self, request, queryset, search_term):
+        matches, duplicates = super().get_search_results(request, queryset, search_term)
+        card_id = Card.id_from_serial(search_term)
+        if card_id is not None:
+            matches |= queryset.filter(pk=card_id)
+        return matches, duplicates
 
     @admin.display(description='Card password (staff only)')
     def password_display(self, obj):

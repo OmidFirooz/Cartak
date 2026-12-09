@@ -24,6 +24,7 @@ urlpatterns = [
     path('manage/batches/', inventory.batches, name='manage_batches'),
     path('manage/batches/<int:pk>/', inventory.batch_edit, name='manage_batch_edit'),
     path('manage/cards/<int:pk>/', inventory.card_edit, name='manage_card_edit'),
+    path('manage/cards/<int:pk>/view/', inventory.card_detail, name='manage_card_detail'),
     path('manage/manual-sales/', views.manual_sales, name='manage_manual_sales'),
     path('manage/manual-sales/<int:card_id>/', views.manual_sale, name='manage_manual_sale'),
     path('manage/payments/', views.provider_payments, name='manage_payments'),

@@ -31,5 +31,6 @@
 (function(){var b=document.getElementById('th'),r=document.documentElement;function sync(){if(b)b.textContent=r.dataset.t==='dark'?'☀':'☾';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=r.dataset.t==='dark'?'#14191D':'#EAECE9'}sync();if(b)b.onclick=function(){r.dataset.t=r.dataset.t==='dark'?'light':'dark';sync();try{localStorage.setItem('cy_t',r.dataset.t)}catch(e){}}})();
 </script>
 <script src="{% static 'shop/install.js' %}" defer></script>
+<script src="{% static 'shop/loading.js' %}" defer></script>
 {% block js %}{% endblock %}
 </body></html>

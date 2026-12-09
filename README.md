@@ -80,10 +80,10 @@ Cartak includes a mobile install manifest and service worker. On supported mobil
 
 ## Batch inventory and manual sales
 
-Open Batches to add a delivery from one ISP, with the receipt date and memo. Enter the quantity, purchase price and selling price for each package, then paste the credentials or upload that package's CSV. The quantity must match the supplied card rows. The preview shows purchase total, potential revenue and estimated margin after gateway fees.
+Open Batches to add a delivery from one ISP, with the receipt date and memo. Set the purchase and selling prices per package. Enter a username and password and click **+ Add card**, or upload a CSV with the header `username,password`. The list can be edited before saving. Its count and totals update as you add or remove cards. Cartak assigns a support serial to each saved card. Staff can search for this serial in Cards or Orders when helping a customer.
 
 Open a batch to inspect its ISP, package, price and status breakdown or change the selling price of its available cards. Open Cards for individual editing and deletion, or filter by ISP, package, batch, status and sale date. Sold and reserved cards retain their financial records. Deleting unused cards removes their cost from stock accounting. A batch with sales or reservations is retained.
 
 Manual sales lists available cards. Filter and select a card, copy its credentials, verify the bank payment, then click Record paid. Copying alone leaves a card available to checkout, so verify and record promptly. Customer phone numbers identify distinct customers in reports. ISP accounts retain purchase, sales and payment totals separately.
 
-Existing databases need migration 0008_batch_received_date. Existing batches receive the date of their original creation. Render applies the migration at startup. Apply migrations to the Vercel database before using these screens.
+The Render container runs database migrations at startup. For other deployments, apply migrations through `0011_optional_manual_momo` before using these screens. Under **Manage → Settings → Operations & Fees**, set the FMFB minimum order in AFN. The initial value is 100. Set it to 0 to offer FMFB for every package.

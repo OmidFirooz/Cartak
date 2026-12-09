@@ -1,4 +1,4 @@
-{% extends 'shop/base.html' %}{% load fa ui %}
+{% extends 'shop/base.html' %}{% load fa ui static %}
 {% block robots %}noindex,nofollow{% endblock %}{% block wrapcls %}wide{% endblock %}{% block sub %}ISPs{% endblock %}
 {% block body %}
 {% include 'shop/manage/_nav.html' with nav='isps' %}
@@ -19,9 +19,13 @@
   </section>
   <section>
     <h2 class="section-title">Provider accounts</h2>
-    <div class="package-list">
+    <form class="selection" method="post">{% csrf_token %}
+    <div class="selection-bar"><label><input type="checkbox" data-select-all> Select all ISPs</label>
+    <output aria-live="polite">0 selected</output>
+    <select class="input" name="action" aria-label="ISP action" required><option value="">Choose action</option><option value="enable">Activate</option><option value="disable">Deactivate</option></select>
+    <button type="submit" class="btn sm">Apply</button></div><div class="package-list">
       {% for r in rows %}<article class="card package-row">
-        <div><strong>{{ r.isp.name }}</strong>{% if not r.isp.is_active %} <span class="badge">Inactive</span>{% endif %}
+        <div><label><input name="selected" type="checkbox" value="{{ r.isp.pk }}"> <strong>{{ r.isp.name }}</strong></label>{% if not r.isp.is_active %} <span class="badge">Inactive</span>{% endif %}
           {% if r.isp.contact_name or r.isp.phone %}<div class="small">{{ r.isp.contact_name }}{% if r.isp.phone %} · {{ r.isp.phone }}{% endif %}</div>{% endif %}
           <div class="small">Cards sold: <b>{{ r.sold_count|number_lang:'en' }}</b> · Sales: <b>{{ r.sales_total|money_lang:'en' }} AFN</b></div>
           <div class="small">Stock: {{ r.available|number_lang:'en' }} available · {{ r.stock_count|number_lang:'en' }} imported</div>
@@ -29,7 +33,8 @@
         </div>
         <div class="package-actions"><a class="btn sm" href="{% url 'manage_isp_detail' r.isp.pk %}">Account &amp; payments</a><a class="btn ghost sm" href="?edit={{ r.isp.pk }}">Edit</a></div>
       </article>{% empty %}<div class="card small">No ISPs yet. Add one before importing cards.</div>{% endfor %}
-    </div>
+    </div></form>
+    <script defer src="{% static 'shop/selection.js' %}"></script>
   </section>
 </div>
 {% endblock %}

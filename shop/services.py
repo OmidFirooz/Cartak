@@ -230,12 +230,12 @@ def parse_cards(text):
             continue
         parts = [p for p in re.split(r'[\s,;:|\t]+', line) if p]
         if (
-            len(parts) == 3
+            len(parts) in (2, 3)
             and re.fullmatch(r'[A-Za-z0-9._-]{3,40}', parts[0])
             and re.fullmatch(r'[A-Za-z0-9._-]{3,40}', parts[1])
-            and re.fullmatch(r'[A-Za-z0-9._-]{2,40}', parts[2])
+            and (len(parts) == 2 or re.fullmatch(r'[A-Za-z0-9._-]{2,40}', parts[2]))
         ):
-            valid.append((parts[0], parts[1], parts[2]))
+            valid.append((parts[0], parts[1], parts[2] if len(parts) == 3 else ''))
         else:
             invalid.append(line[:80])
     return valid, invalid

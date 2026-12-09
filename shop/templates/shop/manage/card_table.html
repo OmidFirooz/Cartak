@@ -1,0 +1,31 @@
+{% load static %}
+<form method="post" class="card selection" {% if batch %}action="{% url 'manage_stock' %}?batch={{ batch.pk }}"{% endif %}>
+  {% csrf_token %}
+  <div class="selection-bar">
+    <label><input type="checkbox" data-select-all> Select this page</label>
+    <output aria-live="polite">0 selected</output>
+    <select class="input" name="action" aria-label="Card action" required>
+      <option value="">Choose action</option><option value="disable">Disable</option>
+      <option value="enable">Make available</option><option value="delete">Delete</option>
+    </select>
+    <button class="btn sm">Apply</button>
+  </div>
+  <div class="tr"><table>
+    <thead><tr><th></th><th>Batch / ISP</th><th>Package</th><th>Username / serial</th>
+      <th>Cost / sell</th><th>Status</th><th>Customer</th><th class="action-cell">Actions</th></tr></thead>
+    <tbody>{% for c in cards %}
+      <tr><td>{% if c.editable_stock %}<input name="selected" type="checkbox" value="{{ c.pk }}" aria-label="Select {{ c.username }}">{% endif %}</td>
+        <td>{{ c.batch|default:'—' }} / {{ c.isp }}</td><td>{{ c.package.name_en|default:c.package.name }}</td>
+        <td>{{ c.username }} / {{ c.support_serial }}</td><td>{{ c.cost_afn }} / {{ c.price_afn }}</td>
+        <td><span class="badge">{{ c.status|title }}</span></td>
+        <td>{% if c.order %}<a href="{% url 'manage_order' c.order_id %}">{{ c.order.phone }}</a>{% endif %}</td>
+        <td class="action-cell"><div class="row-actions">
+          <a href="{% url 'manage_card_detail' c.pk %}">View</a>
+          {% if c.editable_stock %}<a href="{% url 'manage_card_edit' c.pk %}">Edit</a>
+          <a class="delete-link" href="{% url 'manage_card_detail' c.pk %}?delete=1">Delete</a>{% endif %}
+        </div></td>
+      </tr>
+    {% empty %}<tr><td colspan="8">No cards match.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</form>
+<script defer src="{% static 'shop/selection.js' %}"></script>

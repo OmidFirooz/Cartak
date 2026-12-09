@@ -29,6 +29,8 @@ class SiteConfig(models.Model):
     notice_en = models.CharField(max_length=200, blank=True)
     notice_ps = models.CharField(max_length=200, blank=True)
     low_stock = models.PositiveIntegerField('هشدار کمبود موجودی (عدد)', default=10)
+    fmfb_min_afn = models.PositiveIntegerField('FMFB minimum order (AFN)', default=100)
+    offer_momo = models.BooleanField('Offer manual ATOMA Pay orders', default=False)
     gateway_fee_percent = models.DecimalField('کارمزد درگاه (٪)', max_digits=5, decimal_places=2, default=0,
                                               help_text='برای محاسبهٔ سود خالص. از حساب‌پی بپرسید.')
 
@@ -111,7 +113,8 @@ class Batch(models.Model):
 
 class Card(models.Model):
     AVAILABLE, RESERVED, SOLD, BAD = 'available', 'reserved', 'sold', 'bad'
-    STATUS = [(AVAILABLE, 'موجود'), (RESERVED, 'رزرو'), (SOLD, 'فروخته'), (BAD, 'خراب')]
+    DISABLED = 'disabled'
+    STATUS = [(AVAILABLE, 'موجود'), (RESERVED, 'رزرو'), (SOLD, 'فروخته'), (BAD, 'خراب'), (DISABLED, 'غیرفعال')]
     package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name='cards', verbose_name='بسته')
     isp = models.ForeignKey(ISP, on_delete=models.PROTECT, related_name='cards', verbose_name='شرکت مخابراتی')
     price_afn = models.PositiveIntegerField('قیمت فروش کارت (افغانی)', default=0)
@@ -151,6 +154,21 @@ class Card(models.Model):
     @property
     def masked_password(self):
         return '•' * 5
+
+    @property
+    def editable_stock(self):
+        return self.order_id is None and self.sold_at is None and self.status in (self.AVAILABLE, self.DISABLED)
+
+    @property
+    def support_serial(self):
+        return f'CT-{self.pk:08d}' if self.pk else ''
+
+    @staticmethod
+    def id_from_serial(value):
+        prefix, _, digits = value.strip().upper().partition('-')
+        if prefix == 'CT' and digits.isdecimal() and len(digits) <= 19:
+            return int(digits)
+        return None
 
 
 def new_code():

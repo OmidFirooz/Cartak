@@ -24,7 +24,7 @@
         <td>{{ o.package.name_en|default:o.package.name }}</td>
         <td class="mono">{{ o.phone }}</td>
         <td>{{ o.price_afn|money_lang:'en' }} AFN</td>
-        <td class="mono">{% if o.card and o.card.serial_number %}{{ o.card.serial_number }}{% else %}—{% endif %}</td>
+        <td class="mono">{% if o.card and o.card.support_serial %}{{ o.card.support_serial }}{% else %}—{% endif %}</td>
         <td><span class="badge {{ o.status }}">{{ o.status|title }}</span></td>
         <td>{{ o.created_at|date:'Y-m-d H:i' }}</td>
       </tr>

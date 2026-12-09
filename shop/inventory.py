@@ -7,7 +7,7 @@ from django import forms
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 
@@ -20,6 +20,7 @@ class BatchForm(forms.ModelForm):
     class Meta:
         model = Batch
         fields = ['label', 'received_date', 'note']
+        labels = {'label': 'Batch name', 'received_date': 'Received date', 'note': 'Memo'}
         widgets = {'received_date': forms.DateInput(attrs={'type': 'date'})}
 
 
@@ -28,7 +29,9 @@ class CardForm(forms.ModelForm):
 
     class Meta:
         model = Card
-        fields = ['username', 'serial_number', 'package', 'isp', 'price_afn', 'cost_afn']
+        fields = ['username', 'package', 'isp', 'price_afn', 'cost_afn']
+        labels = {'username': 'Username', 'serial_number': 'Serial number', 'package': 'Package',
+                  'isp': 'ISP', 'price_afn': 'Selling price (AFN)', 'cost_afn': 'Purchase cost (AFN)'}
 
     def clean(self):
         data = super().clean()
@@ -43,6 +46,13 @@ class CardForm(forms.ModelForm):
 @never_cache
 def cards(request):
     qs = Card.objects.select_related('isp', 'package', 'batch', 'order').all()
+    search = request.GET.get('q', '').strip()
+    if search:
+        match = Q(username__iexact=search) | Q(serial_number__iexact=search)
+        card_id = Card.id_from_serial(search)
+        if card_id is not None:
+            match |= Q(pk=card_id)
+        qs = qs.filter(match)
     for key in ('isp', 'package', 'batch'):
         value = request.GET.get(key, '')
         if value.isdigit():
@@ -57,6 +67,9 @@ def cards(request):
     status = request.GET.get('status', '')
     if status in dict(Card.STATUS):
         qs = qs.filter(status=status)
+    if request.method == 'POST':
+        apply_card_selection(request, qs)
+        return redirect(request.get_full_path())
     totals = qs.aggregate(count=Count('id'), cost=Sum('cost_afn'))
     sales = qs.filter(status=Card.SOLD).aggregate(
         sold=Count('id'), revenue=Sum('order__price_afn'), sold_cost=Sum('cost_afn'),
@@ -68,12 +81,42 @@ def cards(request):
     })
 
 
+def apply_card_selection(request, filtered_cards):
+    action = request.POST.get('action')
+    ids = set(request.POST.getlist('selected'))
+    if (action not in ('enable', 'disable', 'delete') or not 0 < len(ids) <= 100
+            or any(not pk.isascii() or not pk.isdigit() or len(pk) > 19 for pk in ids)):
+        messages.error(request, 'Select cards on this page and choose an action.')
+        return
+    with transaction.atomic():
+        # Clear joins before locking so this also works for cards without an order or batch.
+        selected = filtered_cards.select_related(None).filter(pk__in=ids).order_by('pk')
+        locked = list(selected.select_for_update())
+        if len(locked) != len(ids) or any(not card.editable_stock for card in locked):
+            messages.error(request, 'Selection changed or includes protected cards. Review it and try again.')
+            return
+        if action == 'delete':
+            selected.delete()
+            messages.success(request, f'{len(locked)} cards deleted.')
+        else:
+            status = Card.AVAILABLE if action == 'enable' else Card.DISABLED
+            selected.update(status=status)
+            messages.success(request, f'{len(locked)} selected cards are now {status}.')
+
+
+@staff_required
+@never_cache
+def card_detail(request, pk):
+    card = get_object_or_404(Card.objects.select_related('batch', 'isp', 'package'), pk=pk)
+    return render(request, 'shop/manage/card_detail.html', {'card': card})
+
+
 @staff_required
 @never_cache
 def card_edit(request, pk):
     with transaction.atomic():
         card = get_object_or_404(Card.objects.select_for_update(), pk=pk)
-        editable = card.status == Card.AVAILABLE and card.order_id is None
+        editable = card.editable_stock
         form = CardForm(request.POST or None, instance=card, initial={'password': card.password})
         if request.method == 'POST':
             if not editable:
@@ -114,7 +157,7 @@ def batch_edit(request, pk=None):
                     batch = Batch.objects.select_for_update().get(pk=batch.pk)
                 if request.POST.get('action') == 'delete' and batch:
                     locked = list(batch.cards.select_for_update())
-                    if any(c.status != Card.AVAILABLE or c.order_id for c in locked):
+                    if any(not c.editable_stock for c in locked):
                         raise ValueError('A batch with sales, reservations or damaged cards is retained for accounting.')
                     batch.cards.all().delete()
                     batch.delete()
@@ -130,9 +173,11 @@ def batch_edit(request, pk=None):
                             raise ValueError('CSV must be at most 180 KB.')
                         try:
                             reader = csv.DictReader(io.StringIO(upload.read().decode('utf-8-sig')))
-                            text = '\n'.join(' '.join([r['username'], r['password'], r['serial_number']]) for r in reader)
+                            if not {'username', 'password'}.issubset(reader.fieldnames or []):
+                                raise KeyError
+                            text = '\n'.join(' '.join([r['username'], r['password']]) for r in reader)
                         except (KeyError, UnicodeError, csv.Error, TypeError):
-                            raise ValueError('CSV needs username,password,serial_number columns.')
+                            raise ValueError('CSV needs username,password columns.')
                         row['text'] = text
                         if not row['quantity'].strip():
                             row['quantity'] = str(sum(bool(line.strip()) for line in text.splitlines()))
@@ -175,4 +220,5 @@ def batch_edit(request, pk=None):
     return render(request, 'shop/manage/batch_edit.html', {
         'batch': batch, 'form': form, 'rows': rows, 'isps': ISP.objects.filter(is_active=True),
         'details': details, 'fee': fee,
+        'batch_cards': batch.cards.select_related('batch', 'isp', 'package', 'order').order_by('pk')[:25] if batch else [],
     })

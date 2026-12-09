@@ -73,7 +73,7 @@
   {% if shop_notice %}<div class="notice">{{ shop_notice }}</div>{% endif %}
   {% if error %}<div class="err">{{ error|t:ui_lang }}</div>{% endif %}
 
-  <form id="shop" class="shop-panel" method="post" action="{% url 'order_create' %}" autocomplete="off">
+  <form id="shop" data-fmfb-min="{{ cfg.fmfb_min_afn|stringformat:'d' }}" class="shop-panel" method="post" action="{% url 'order_create' %}" autocomplete="off">
     {% csrf_token %}
     <div class="shop-heading">
       <div>
@@ -133,23 +133,33 @@
           <button type="button" class="pay-method" id="btnFmfb">
             <span class="pay-icon"><img src="{% static 'shop/img/fmfb.png' %}" alt=""></span>
             <span class="pay-info"><strong>FMFB Bank</strong><small>{% if ui_lang == 'en' %}Direct bank transfer via WhatsApp{% elif ui_lang == 'ps' %}د واټس‌اپ له لارې بانکي لېږد{% else %}انتقال بانکی از طریق واتس‌اپ{% endif %}</small></span>
-            <span class="pay-badge" id="fmfbBadge">≥ 100 AFN</span>
+            <span class="pay-badge" id="fmfbBadge">≥ {{ cfg.fmfb_min_afn|money_lang:ui_lang }} {{ 'افغانی'|t:ui_lang }}</span>
           </button>
+          {% if cfg.offer_momo %}
+          <button type="button" class="pay-method" id="btnMomo">
+            <span class="pay-info"><strong>ATOMA Pay (MoMo)</strong><small>{% if ui_lang == 'en' %}Merchant wallet · confirm via WhatsApp{% elif ui_lang == 'ps' %}سوداګریز والټ · په واټس‌اپ کې تایید{% else %}کیف پول فروشنده · تأیید از طریق واتس‌اپ{% endif %}</small></span>
+          </button>
+          {% endif %}
           {% endif %}
         </div>
       </div>
 
       <div class="fmfb-hint-bar" id="fmfbMinHint">
-        {% if ui_lang == 'en' %}FMFB online banking cannot transfer less than 100 AFN. Use HesabPay for this package, or select any 100+ AFN package.
-        {% elif ui_lang == 'ps' %}د FMFB آنلاین بانکداري له ۱۰۰ افغانیو کم نه لېږي. د دې بستې لپاره HesabPay وکاروئ، یا له ۱۰۰+ افغانیو بسته وټاکئ.
-        {% else %}بانکداری آنلاین FMFB کمتر از ۱۰۰ افغانی انتقال نمی‌دهد. برای این بسته از حساب‌پی استفاده کنید، یا بسته‌ای با قیمت ۱۰۰ افغانی یا بیشتر انتخاب نمایید.{% endif %}
+        {% if ui_lang == 'en' %}Cartak accepts FMFB orders from {{ cfg.fmfb_min_afn|money_lang:ui_lang }} AFN.
+        {% elif ui_lang == 'ps' %}په کارتک کې د FMFB فرمایش لږ تر لږه {{ cfg.fmfb_min_afn|money_lang:ui_lang }} افغانۍ دی.
+        {% else %}حداقل مبلغ سفارش کارتک از طریق FMFB برابر با {{ cfg.fmfb_min_afn|money_lang:ui_lang }} افغانی است.{% endif %}
       </div>
 
       <div class="fmfb-notice" id="fmfbNotice">
-        <div>
+        <div id="fmfbInstructions">
           {% if ui_lang == 'en' %}<strong>FMFB Bank Transfer:</strong> Copy the message below or open WhatsApp directly. After we verify your FMFB transfer, you will receive your <strong>Username, Password &amp; Sr.No</strong>.
           {% elif ui_lang == 'ps' %}<strong>د FMFB له لارې تادیه:</strong> لاندې پیغام کاپي کړئ یا نېغ واټس‌اپ خلاص کړئ. تر تایید وروسته به <strong>کارن‌نوم، پټنوم او سریال شمېره</strong> درولېږل شي.
           {% else %}<strong>پرداخت با FMFB:</strong> پیام زیر را کپی کنید یا مستقیم واتساپ را باز نمایید. پس از واریز به حساب FMFB و تأیید ما، <strong>نام کاربری، رمز و شمارهٔ سریال</strong> کارت برایتان ارسال می‌شود.{% endif %}
+        </div>
+        <div id="momoInstructions" hidden>
+          {% if ui_lang == 'en' %}Message Cartak to confirm stock and get the merchant number before paying. We deliver your card after verifying the wallet transfer.
+          {% elif ui_lang == 'ps' %}له تادیې مخکې په واټس‌اپ کې د کارت شتون او د سوداګر شمېره له کارتک څخه وپوښتئ. د پیسو تر تایید وروسته کارت درلېږو.
+          {% else %}پیش از پرداخت، برای تأیید موجودی کارت و دریافت شمارهٔ فروشنده در واتس‌اپ به کارتک پیام بدهید. پس از تأیید انتقال، کارت‌تان را می‌فرستیم.{% endif %}
         </div>
         <div class="fmfb-msg-row">
           <span class="fmfb-msg-text" id="fmfbMsgPreview"></span>
@@ -189,17 +199,17 @@
     <div class="faq-list">
       {% if ui_lang == 'en' %}
       <details class="faq-item"><summary>How do I buy a card with HesabPay?</summary><div class="faq-answer"><ol><li>Choose a package and ISP, then enter your phone number.</li><li>Continue to HesabPay and complete the payment.</li><li>Your card (Username, Password &amp; Sr.No) appears immediately to copy or download.</li></ol></div></details>
-      <details class="faq-item"><summary>How can I pay using FMFB online banking?</summary><div class="faq-answer"><p>FMFB online banking requires a minimum transfer of <strong>100 AFN</strong>. Select any package of 100 AFN or more, pick <strong>FMFB Bank</strong>, and copy the pre-filled message or send it on WhatsApp.</p></div></details>
+      <details class="faq-item"><summary>How can I pay using FMFB online banking?</summary><div class="faq-answer"><p>For packages priced at <strong>{{ cfg.fmfb_min_afn|money_lang:ui_lang }} AFN</strong> or more, pick <strong>FMFB Bank</strong>, and copy the pre-filled message or send it on WhatsApp.</p></div></details>
       <details class="faq-item"><summary>When do I see my Username, Password &amp; Serial Number?</summary><div class="faq-answer"><p>For security, every card’s Username, Password, and Serial Number (Sr.No) remain hidden until your payment is confirmed.</p></div></details>
       <details class="faq-item"><summary>Need help?</summary><div class="faq-answer"><p><a href="tel:+93793708179">Call +93793708179</a> or <a href="https://wa.me/93793708179" target="_blank" rel="noopener">message us on WhatsApp</a>.</p></div></details>
       {% elif ui_lang == 'ps' %}
       <details class="faq-item"><summary>څنګه له HesabPay کارت واخلم؟</summary><div class="faq-answer"><ol><li>بسته او شرکت وټاکئ، بیا د موبایل شمېره ولیکئ.</li><li>حساب‌پې ته لاړ شئ او تادیه بشپړه کړئ.</li><li>کارت به له کارن‌نوم، پټنوم او Sr.No سره ښکاره شي.</li></ol></div></details>
-      <details class="faq-item"><summary>څنګه د FMFB له لارې پیسې ورکولی شم؟</summary><div class="faq-answer"><p>په FMFB کې لږ تر لږه لېږد <strong>۱۰۰ افغانۍ</strong> دی. د ۱۰۰ افغانیو یا زیاتو بستو لپاره <strong>FMFB Bank</strong> وټاکئ او پیغام په واټس‌اپ واستوئ.</p></div></details>
+      <details class="faq-item"><summary>څنګه د FMFB له لارې پیسې ورکولی شم؟</summary><div class="faq-answer"><p>د {{ cfg.fmfb_min_afn|money_lang:ui_lang }} افغانیو یا زیاتو بستو لپاره <strong>FMFB Bank</strong> وټاکئ او پیغام په واټس‌اپ واستوئ.</p></div></details>
       <details class="faq-item"><summary>د کارت سریال شمېره (Sr.No) کله ښکاره کېږي؟</summary><div class="faq-answer"><p>د امنیت لپاره د کارت کارن‌نوم، پټنوم او سریال شمېره یوازې د تادیې تر بشپړېدو وروسته ښودل کېږي.</p></div></details>
       <details class="faq-item"><summary>مرستې ته اړتیا لرئ؟</summary><div class="faq-answer"><p><a href="tel:+93793708179">+93793708179 ته زنګ ووهئ</a> یا <a href="https://wa.me/93793708179" target="_blank" rel="noopener">په واټس‌اپ پیغام راولېږئ</a>.</p></div></details>
       {% else %}
       <details class="faq-item"><summary>چطور با حساب‌پی کارت بخرم؟</summary><div class="faq-answer"><ol><li>بسته و شرکت مخابراتی را انتخاب کنید و شمارهٔ موبایل‌تان را بنویسید.</li><li>به حساب‌پی بروید و پرداخت را تکمیل کنید.</li><li>پس از تأیید، کارت (نام کاربری، رمز و شمارهٔ سریال) روی صفحه ظاهر می‌شود.</li></ol></div></details>
-      <details class="faq-item"><summary>چطور با بانکداری آنلاین FMFB پرداخت کنم؟</summary><div class="faq-answer"><p>در بانکداری آنلاین FMFB حداقل مبلغ انتقال <strong>۱۰۰ افغانی</strong> است. برای بسته‌های ۱۰۰ افغانی یا بیشتر، گزینهٔ <strong>FMFB Bank</strong> را انتخاب کرده و پیام را کپی یا به واتساپ بفرستید.</p></div></details>
+      <details class="faq-item"><summary>چطور با بانکداری آنلاین FMFB پرداخت کنم؟</summary><div class="faq-answer"><p>برای بسته‌های {{ cfg.fmfb_min_afn|money_lang:ui_lang }} افغانی یا بیشتر، گزینهٔ <strong>FMFB Bank</strong> را انتخاب کرده و پیام را کپی یا به واتساپ بفرستید.</p></div></details>
       <details class="faq-item"><summary>کارت و شمارهٔ سریال (Sr.No) چه زمانی نمایش داده می‌شود؟</summary><div class="faq-answer"><p>شمارهٔ سریال (Sr.No)، نام کاربری و رمز کارت برای امنیت تا پیش از تکمیل پرداخت پنهان هستند و بلافاصله پس از تأیید پرداخت نمایش داده می‌شوند.</p></div></details>
       <details class="faq-item"><summary>کمک لازم دارید؟</summary><div class="faq-answer"><p><a href="tel:+93793708179">با +93793708179 تماس بگیرید</a> یا <a href="https://wa.me/93793708179" target="_blank" rel="noopener">در واتس‌اپ پیام بدهید</a>.</p></div></details>
       {% endif %}
@@ -211,17 +221,18 @@
 {% block js %}
 <script>
 (function(){
-  var lang='{{ ui_lang }}', waNum='93{{ cfg.whatsapp|slice:"1:" }}';
+  var lang='{{ ui_lang }}', waNum='{{ cfg.whatsapp|escapejs }}'.replace(/[^0-9]/g, '').replace(/^00/, '').replace(/^0/, '93');
   var pSel=document.getElementById('package-filter'), pills=document.querySelectorAll('#isp-pills .isp-pill');
   var activeIsp='', cards=document.querySelectorAll('.offer-card');
   var btnHesab=document.getElementById('btnHesab'), btnFmfb=document.getElementById('btnFmfb');
   var phoneInput=document.getElementById('phoneInput'), submitBtn=document.getElementById('submitBtn'), submitText=document.getElementById('submitText');
-  var payMethod='hesab', FMFB_MIN=100;
+  var btnMomo=document.getElementById('btnMomo');
+  var payMethod='hesab', FMFB_MIN=Number(document.getElementById('shop').dataset.fmfbMin);
 
   var L={
-    en:{afn:'AFN',hesabBtn:'Continue to HesabPay',fmfbBtn:'Order via FMFB on WhatsApp',ready:'Available',min:'Min 100 AFN',phoneErr:'That mobile number is not valid. Example: 0791234567'},
-    ps:{afn:'افغانۍ',hesabBtn:'حساب‌پې ته دوام ورکړئ',fmfbBtn:'په واټس‌اپ کې FMFB فرمایش',ready:'چمتو',min:'لږ تر لږه ۱۰۰ افغانۍ',phoneErr:'د موبایل شمېره سمه نه ده. بېلګه: 0791234567'},
-    fa:{afn:'افغانی',hesabBtn:'ادامه به حساب‌پی',fmfbBtn:'سفارش FMFB در واتس‌اپ',ready:'در دسترس',min:'حداقل ۱۰۰ افغانی',phoneErr:'شمارهٔ موبایل درست نیست. مثال: 0791234567'}
+    en:{afn:'AFN',hesabBtn:'Continue to HesabPay',fmfbBtn:'Order via FMFB on WhatsApp',ready:'Available',min:'Min {{ cfg.fmfb_min_afn|money_lang:ui_lang }} AFN',phoneErr:'That mobile number is not valid. Example: 0791234567'},
+    ps:{afn:'افغانۍ',hesabBtn:'حساب‌پې ته دوام ورکړئ',fmfbBtn:'په واټس‌اپ کې FMFB فرمایش',ready:'چمتو',min:'لږ تر لږه {{ cfg.fmfb_min_afn|money_lang:ui_lang }} افغانۍ',phoneErr:'د موبایل شمېره سمه نه ده. بېلګه: 0791234567'},
+    fa:{afn:'افغانی',hesabBtn:'ادامه به حساب‌پی',fmfbBtn:'سفارش FMFB در واتس‌اپ',ready:'در دسترس',min:'حداقل {{ cfg.fmfb_min_afn|money_lang:ui_lang }} افغانی',phoneErr:'شمارهٔ موبایل درست نیست. مثال: 0791234567'}
   }[lang]||{};
 
   function selectedCard(){
@@ -232,10 +243,11 @@
   function buildMsg(card){
     if(!card)return '';
     var ph=(phoneInput&&phoneInput.value.trim())||'07XXXXXXXX';
+    var method=payMethod==='momo'?'ATOMA Pay (MoMo)':'FMFB';
     var pkg=card.dataset.pkgName, isp=card.dataset.ispName, pr=card.dataset.price;
-    if(lang==='fa')return 'سلام کارتک، می‌خواهم بسته '+pkg+' ('+isp+') به مبلغ '+pr+' افغانی را از طریق FMFB خریداری کنم. شماره موبایل: '+ph;
-    if(lang==='ps')return 'سلام کارتک، غواړم د '+pkg+' ('+isp+') بسته د '+pr+' افغانیو په بدل کې د FMFB له لارې واخلم. د موبایل شمېره: '+ph;
-    return 'Hello Cartak, I want to buy '+pkg+' ('+isp+') for '+pr+' AFN via FMFB Online Banking. Phone: '+ph;
+    if(lang==='fa')return 'سلام کارتک، می‌خواهم بسته '+pkg+' ('+isp+') به مبلغ '+pr+' افغانی را از طریق '+method+' خریداری کنم. شماره موبایل: '+ph;
+    if(lang==='ps')return 'سلام کارتک، غواړم د '+pkg+' ('+isp+') بسته د '+pr+' افغانیو په بدل کې د '+method+' له لارې واخلم. د موبایل شمېره: '+ph;
+    return 'Hello Cartak, I want to buy '+pkg+' ('+isp+') for '+pr+' AFN via '+method+'. Phone: '+ph;
   }
 
   function syncUI(){
@@ -249,6 +261,7 @@
     var price=Number(c.dataset.price||0), ok=price>=FMFB_MIN;
     if(!ok&&payMethod==='fmfb')payMethod='hesab';
     if(btnFmfb){
+      btnFmfb.disabled = !ok;
       btnFmfb.classList.toggle('is-disabled',!ok);
       var b=document.getElementById('fmfbBadge');
       if(b){b.textContent=ok?L.ready:L.min;b.className=ok?'pay-badge':'pay-badge warn';}
@@ -256,13 +269,18 @@
     }
     if(btnHesab)btnHesab.classList.toggle('active',payMethod==='hesab');
     var hint=document.getElementById('fmfbMinHint'), notice=document.getElementById('fmfbNotice');
-    if(hint)hint.classList.toggle('show',!ok);
+    var manual=payMethod!=='hesab';
+    if(btnMomo)btnMomo.classList.toggle('active',payMethod==='momo');
+    if(hint)hint.classList.toggle('show',!!btnFmfb && !ok && payMethod!=='momo');
+    document.getElementById('checkoutNote').hidden=manual;
+    document.getElementById('fmfbInstructions').hidden=payMethod!=='fmfb';
+    document.getElementById('momoInstructions').hidden=payMethod!=='momo';
     if(notice){
-      notice.classList.toggle('show',payMethod==='fmfb'&&ok);
+      notice.classList.toggle('show',manual);
       var mp=document.getElementById('fmfbMsgPreview');if(mp)mp.textContent=buildMsg(c);
     }
     if(submitBtn&&submitText){
-      if(payMethod==='fmfb'&&ok){submitText.textContent=L.fmfbBtn;submitBtn.classList.add('wa-btn');}
+      if(manual){submitText.textContent=payMethod==='momo'?L.fmfbBtn.replace('FMFB','MoMo'):L.fmfbBtn;submitBtn.classList.add('wa-btn');}
       else{submitText.textContent=L.hesabBtn;submitBtn.classList.remove('wa-btn');}
     }
   }
@@ -283,6 +301,7 @@
   if(pSel)pSel.addEventListener('change',applyFilter);
   cards.forEach(function(c){var r=c.querySelector('input');if(r)r.addEventListener('change',syncUI);});
   if(btnHesab)btnHesab.addEventListener('click',function(){payMethod='hesab';syncUI();});
+  if(btnMomo)btnMomo.onclick=function(){payMethod='momo';syncUI();};
   if(btnFmfb)btnFmfb.addEventListener('click',function(){var c=selectedCard();if(!c||Number(c.dataset.price||0)<FMFB_MIN)return;payMethod='fmfb';syncUI();});
   if(phoneInput)phoneInput.addEventListener('input',function(){var mp=document.getElementById('fmfbMsgPreview');if(mp)mp.textContent=buildMsg(selectedCard());});
 
@@ -297,7 +316,7 @@
 
   var form=document.getElementById('shop');
   if(form)form.addEventListener('submit',function(e){
-    if(payMethod!=='fmfb')return;
+    if(payMethod==='hesab')return;
     e.preventDefault();
     var c=selectedCard();if(!c)return;
     var raw=(phoneInput?phoneInput.value:'').replace(/[۰-۹٠-٩]/g,function(ch){return '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(ch)%10;}).replace(/\D/g,'');
@@ -306,6 +325,7 @@
     var err=document.getElementById('clientErr');
     if(!/^07\d{8}$/.test(raw)){if(err){err.textContent=L.phoneErr;err.style.display='block';}return;}
     if(err)err.style.display='none';
+    submitBtn.dispatchEvent(new Event('cartak-handoff', {bubbles:true}));
     window.open('https://wa.me/'+waNum+'?text='+encodeURIComponent(buildMsg(c)),'_blank','noopener');
   });
 
