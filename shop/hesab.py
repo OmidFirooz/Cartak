@@ -6,6 +6,8 @@ import hashlib
 import hmac
 import logging
 import uuid
+import re
+from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 
 import requests
@@ -33,6 +35,8 @@ def create_session(order, success_url, failure_url):
         return {'session_id': 'mock-' + uuid.uuid4().hex[:12],
                 'url': '%s/mock-pay/%s/' % (settings.SITE_URL, order.code),
                 'expires_at': timezone.now() + timedelta(minutes=settings.ORDER_TTL_MINUTES)}
+    if not settings.HESAB_MERCHANT_ACCOUNT:
+        raise GatewayError('Online payment is not available. Please contact support.')
     body = {
         'user_id': order.code,
         'items': [{'id': str(order.package_id), 'name': (order.package.name + ' · ' + order.isp.name)[:500], 'price': float(order.price_afn)}],
@@ -58,6 +62,32 @@ def create_session(order, success_url, failure_url):
         raise GatewayError('پاسخ درگاه نامعتبر بود.')
     return {'session_id': str(j.get('session_id', '')), 'url': j['url'],
             'expires_at': timezone.now() + timedelta(minutes=settings.ORDER_TTL_MINUTES)}
+
+
+def check_received_payment(transaction_id, expected_amount):
+    """Confirm transaction, receiver and amount; staff must bind it to the order in the portal."""
+    merchant = settings.HESAB_MERCHANT_ACCOUNT
+    if not merchant:
+        raise GatewayError('Set the HesabPay receiving merchant account before confirming payments.')
+    if not re.fullmatch(r'[A-Za-z0-9_-]{4,64}', transaction_id):
+        raise GatewayError('Enter the transaction ID shown in HesabPay.')
+    try:
+        response = requests.get(
+            settings.HESAB_BASE + '/api/v1/hesab/get/transaction-detail/' + transaction_id,
+            headers=_headers(), timeout=15, allow_redirects=False,
+        )
+        payload = response.json() if response.status_code == 200 else None
+        data = payload.get('data') if isinstance(payload, dict) and payload.get('success') is True else None
+        if (
+            not isinstance(data, dict) or str(data.get('hesab_transaction_id')) != transaction_id
+            or str(data.get('to_account_number')) != merchant
+            or isinstance(data.get('status'), bool) or data.get('status') not in (1, '1')
+            or Decimal(str(data.get('amount'))) != Decimal(expected_amount)
+        ):
+            raise GatewayError('HesabPay did not confirm this transaction, receiving merchant, and amount.')
+        return str(data.get('from_account_number') or '')
+    except (requests.RequestException, InvalidOperation, TypeError, ValueError) as exc:
+        raise GatewayError('HesabPay transaction could not be checked. No card was delivered.') from exc
 
 
 def verify_webhook(payload):

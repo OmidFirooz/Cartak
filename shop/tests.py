@@ -252,7 +252,7 @@ class MockBrowserFlow(Base):
 
 
 @override_settings(HESAB_MODE='live', HESAB_BASE='https://api.hesab.com',
-                   HESAB_API_KEY='test-key', SITE_URL='https://cartak.example')
+                   HESAB_API_KEY='test-key', HESAB_MERCHANT_ACCOUNT='merchant-fixture', SITE_URL='https://cartak.example')
 class HostedCheckout(Base):
     @patch('shop.hesab.requests.post')
     def test_gateway_checkout_then_notification(self, post):
@@ -270,6 +270,9 @@ class HostedCheckout(Base):
         self.assertEqual(args[0], 'https://api.hesab.com/api/v1/payment/create-session')
         self.assertEqual(kwargs['json']['user_id'], order.code)
         self.assertEqual(kwargs['headers']['Authorization'], 'API-KEY test-key')
+        retry = self.c.post('/o/%s/retry/' % order.code)
+        self.assertEqual(retry['Location'], checkout)
+        self.assertEqual(post.call_count, 1)
         event = signed(order)
         event['signature'] = 'provider-test-value'
         challenge = dict(event, type='webhook.validation', test=True)
@@ -278,9 +281,49 @@ class HostedCheckout(Base):
         self.assertEqual(order.status, Order.PENDING)
         self.assertEqual(post_hook(self.c, event).status_code, 200)
         order.refresh_from_db()
+        self.assertEqual(order.status, Order.PENDING)
+        card.refresh_from_db()
+        self.assertEqual(card.status, Card.RESERVED)
+        self.assertNotContains(self.c.get('/o/%s/' % order.code), card.password)
+        self.assertTrue(order.events.filter(outcome='needs-reconciliation').exists())
+        operator = get_user_model().objects.create_user('notifications-reviewer', is_staff=True)
+        self.c.force_login(operator)
+        queue = self.c.get('/manage/orders/?s=reconcile')
+        self.assertContains(queue, 'Needs reconciliation')
+        self.assertEqual(list(queue.context['orders']), [order])
+        self.assertEqual(post.call_args.args[0], 'https://api.hesab.com/api/v1/hesab/webhooks/verify-signature')
+
+    @patch('shop.hesab.requests.get')
+    def test_staff_reconciliation_requires_portal_match_and_checked_payment(self, get):
+        card = mk_cards(self.pkg, self.isp, 1)[0]
+        order = Order.objects.create(package=self.pkg, isp=self.isp, phone='0791234567',
+                                     price_afn=40, cost_afn=35, expires_at=timezone.now())
+        admin = get_user_model().objects.create_user('reviewer', is_staff=True)
+        self.c.force_login(admin)
+        from django.urls import reverse
+        url = reverse('manage_order', kwargs={'pk': order.pk})
+        body = {'act': 'confirm', 'tx': 'TX-RECONCILE'}
+        self.assertEqual(self.c.post(url, body).status_code, 302)
+        self.assertFalse(get.called)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.PENDING)
+
+        response = Mock(status_code=200)
+        response.json.return_value = {'success': True, 'data': {'hesab_transaction_id': 'TX-RECONCILE',
+            'to_account_number': 'different-merchant', 'amount': 40, 'status': 1}}
+        get.return_value = response
+        body['portal_verified'] = '1'
+        self.assertEqual(self.c.post(url, body).status_code, 302)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.PENDING)
+        self.assertNotContains(self.c.get('/o/%s/' % order.code), card.password)
+
+        response.json.return_value['data']['to_account_number'] = 'merchant-fixture'
+        self.assertEqual(self.c.post(url, body).status_code, 302)
+        order.refresh_from_db()
         self.assertEqual(order.status, Order.PAID)
         self.assertEqual(order.card.pk, card.pk)
-        self.assertEqual(post.call_args.args[0], 'https://api.hesab.com/api/v1/hesab/webhooks/verify-signature')
+        self.assertContains(self.c.get('/o/%s/' % order.code), card.password)
 
 
 class ManageArea(Base):

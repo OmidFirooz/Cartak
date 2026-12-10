@@ -1,9 +1,10 @@
 from django.contrib.auth.views import LogoutView
-from django.urls import path
+from django.urls import include, path
 
 from . import views, inventory
 
 urlpatterns = [
+    path('api/mobile/v1/', include('shop.mobile_api')),
     path('service-worker.js', views.service_worker, name='service_worker'),
     path('', views.home, name='home'),
     path('language/', views.set_language, name='set_language'),

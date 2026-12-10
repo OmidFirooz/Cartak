@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -241,7 +241,9 @@ def orders(request):
     st = request.GET.get('s', '')
     q = request.GET.get('q', '').strip()
     qs = Order.objects.select_related('package', 'isp').prefetch_related('cards')
-    if st in dict(Order.STATUS):
+    if st == 'reconcile':
+        qs = qs.filter(paid_at__isnull=True, events__outcome='needs-reconciliation').distinct()
+    elif st in dict(Order.STATUS):
         qs = qs.filter(status=st)
     if q:
         dq = services.digits(q)
@@ -278,9 +280,26 @@ def order_manage(request, pk):
                 tx = request.POST.get('tx', '').strip()
                 if len(tx) < 4:
                     raise ShopError('Enter the transaction ID shown in HesabPay.')
-                if not services.complete_order(order, tx, manual=True):
-                    raise ShopError('This order has already been closed.')
-                messages.success(request, 'Payment confirmed and card delivered.')
+                sender = ''
+                if settings.HESAB_MODE != 'mock':
+                    if request.POST.get('portal_verified') != '1':
+                        raise ShopError('Match this transaction to the exact order in the HesabPay portal first.')
+                    if Order.objects.filter(transaction_id=tx).exclude(pk=order.pk).exists():
+                        raise ShopError('This transaction is already linked to another order.')
+                    try:
+                        sender = hesab.check_received_payment(tx, order.price_afn)
+                    except hesab.GatewayError as exc:
+                        raise ShopError(str(exc)) from exc
+                try:
+                    if not services.complete_order(order, tx, sender, manual=True):
+                        raise ShopError('This order has already been closed.')
+                except IntegrityError as exc:
+                    raise ShopError('This transaction is already linked to another order.') from exc
+                order.refresh_from_db()
+                if order.status == Order.PAID:
+                    messages.success(request, 'Payment confirmed and card delivered.')
+                else:
+                    messages.warning(request, 'Payment confirmed, but no card is available. Add stock before replacing the card.')
             elif act == 'replace':
                 services.replace_card(order)
                 messages.success(request, 'Replacement card delivered on the same order link.')
@@ -295,6 +314,7 @@ def order_manage(request, pk):
     return render(request, 'shop/manage/order.html', {
         'order': order, 'card': order.card, 'events': order.events.all()[:10],
         'manual_sale': order.note.startswith('Manual payment;'),
+        'needs_portal_reconciliation': settings.HESAB_MODE != 'mock',
         'order_link': '%s/o/%s/' % (settings.SITE_URL, order.code),
         'attention': Order.objects.filter(status=Order.ATTENTION).count(),
     })

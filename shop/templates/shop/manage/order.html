@@ -34,7 +34,7 @@
     </div>
     {% endif %}
 
-    {% if order.status == 'paid' or order.status == 'attention' %}
+    {% if order.paid_at %}
     <form method="post" class="card" onsubmit="return confirm('Mark the current card as faulty and deliver a replacement?')">{% csrf_token %}<input type="hidden" name="act" value="replace">
       <p class="small" style="margin-top:0">Card not working? Mark it faulty and deliver a replacement on the same order link.</p>
       <button class="btn ghost" type="submit">Replace card</button>
@@ -44,7 +44,12 @@
     {% if order.status != 'paid' %}
     <form method="post" class="card">{% csrf_token %}<input type="hidden" name="act" value="confirm">
       <p class="small" style="margin-top:0">If HesabPay shows the payment but this order was not confirmed, enter its transaction ID to deliver the card.</p>
-      <label class="field"><span>HesabPay transaction ID</span><input class="input mono" name="tx" required></label>
+      {% if needs_portal_reconciliation %}
+      <p class="small">In the HesabPay merchant portal, match the transaction ID and merchant order reference below. An amount match alone is not enough.</p>
+      <div class="kv"><span>Merchant order reference</span><b class="mono">{{ order.code }}</b></div>
+      <label><input type="checkbox" name="portal_verified" value="1" required> I matched this exact transaction and order in the merchant portal.</label>
+      {% endif %}
+      <label class="field"><span>HesabPay transaction ID</span><input class="input mono" name="tx" maxlength="64" required></label>
       <button class="btn" type="submit">Confirm payment and deliver card</button>
     </form>
     {% endif %}

@@ -71,7 +71,12 @@ def check_limits(ip, phone):
             raise ShopError('درخواست‌های زیاد. چند دقیقه بعد دوباره تلاش کنید.')
 
 
-def create_order(offer_id, phone_raw, ip, success_url_fn, failure_url_fn):
+class MobileOfferChanged(ShopError):
+    pass
+
+
+def create_order(offer_id, phone_raw, ip, success_url_fn, failure_url_fn, *,
+                 expected_price_afn=None, server_order_code=None, payment_url_allowed=None):
     expire_stale_orders()
     phone = normalize_phone(phone_raw)
     if not phone:
@@ -81,19 +86,27 @@ def create_order(offer_id, phone_raw, ip, success_url_fn, failure_url_fn):
         package = offer.package
     except (Card.DoesNotExist, ValueError, TypeError):
         raise ShopError('این بسته موجود نیست.')
+    if expected_price_afn is not None and offer.price_afn != expected_price_afn:
+        raise MobileOfferChanged()
     check_limits(ip, phone)
     now = timezone.now()
+    order_identity = {"code": server_order_code} if server_order_code is not None else {}
     with transaction.atomic():
         order = Order.objects.create(package=package, isp=offer.isp, phone=phone,
                                      price_afn=offer.price_afn, cost_afn=offer.cost_afn,
-                                     expires_at=now + timedelta(minutes=settings.ORDER_TTL_MINUTES), ip=ip or None)
+                                     expires_at=now + timedelta(minutes=settings.ORDER_TTL_MINUTES),
+                                     ip=ip or None, **order_identity)
         if not reserve_card(order):
+            if expected_price_afn is not None:
+                raise MobileOfferChanged()
             transaction.set_rollback(True)
             raise ShopError('موجودی «%s» تمام شد. بستهٔ دیگری انتخاب کنید یا بعداً بیایید.' % package.name)
         order.cost_afn = order.cards.get(status=Card.RESERVED).cost_afn
         order.save(update_fields=['cost_afn'])
     try:
         s = hesab.create_session(order, success_url_fn(order), failure_url_fn(order))
+        if payment_url_allowed is not None and not payment_url_allowed(order, s['url']):
+            raise hesab.GatewayError('Unapproved hosted checkout address.')
     except hesab.GatewayError as e:
         release_cards(order)
         order.status, order.note = Order.FAILED, 'خطای درگاه'
@@ -108,6 +121,11 @@ def retry_payment(order, success_url, failure_url):
     """همان سفارش (و همان کارت رزروشده) را دوباره به صفحهٔ پرداخت می‌فرستد."""
     if order.status != Order.PENDING or not order.cards.filter(status=Card.RESERVED).exists():
         raise ShopError('این سفارش دیگر قابل پرداخت نیست. سفارش تازه ثبت کنید.')
+    if settings.HESAB_MODE != 'mock':
+        # Never create a second live checkout for the same potentially paid order.
+        if order.pay_url and order.expires_at > timezone.now():
+            return order
+        raise ShopError('This payment link has expired. If you already paid, contact support before paying again.')
     try:
         s = hesab.create_session(order, success_url, failure_url)
     except hesab.GatewayError as e:
@@ -154,7 +172,7 @@ def complete_order(order, transaction_id, sender='', manual=False):
 
 def replace_card(order):
     """کارت خراب را علامت می‌زند و کارت تازه می‌دهد (برای سفارش پرداخت‌شده)."""
-    if order.status not in (Order.PAID, Order.ATTENTION):
+    if order.status not in (Order.PAID, Order.ATTENTION) or not order.paid_at:
         raise ShopError('فقط سفارش پرداخت‌شده کارت جایگزین می‌گیرد.')
     with transaction.atomic():
         old = order.card
@@ -193,6 +211,12 @@ def handle_webhook(payload, raw_text):
         return 200, ev.outcome
     if payload.get('success') is not True:
         ev.outcome = 'failure-event-ignored'; ev.save()      # سفارش دست‌نخورده می‌ماند تا منقضی شود یا دوباره پرداخت شود
+        return 200, ev.outcome
+    if settings.HESAB_MODE != 'mock':
+        # Signature verification does not prove the payload's transaction-to-order binding.
+        # Keep the notification as a lead, not permission to change stock or reveal credentials.
+        ev.outcome = 'needs-reconciliation'
+        ev.save()
         return 200, ev.outcome
     try:
         amount = Decimal(str(payload.get('amount')))

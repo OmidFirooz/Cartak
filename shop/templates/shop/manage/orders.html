@@ -6,6 +6,7 @@
   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px">
     <div class="chips" style="margin:0">
       <a href="?" class="{% if not s %}on{% endif %}">All</a>
+      <a href="?s=reconcile" class="{% if s == 'reconcile' %}on{% endif %}">Needs reconciliation</a>
       {% for k,v in statuses %}<a href="?s={{ k }}" class="{% if s == k %}on{% endif %}">{{ k|title }}</a>{% endfor %}
     </div>
     <form method="get" style="display:flex;gap:8px">

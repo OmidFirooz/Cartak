@@ -44,6 +44,7 @@ ADMIN_PATH = env('ADMIN_PATH', 'admin-panel').strip('/')
 # درگاه حساب‌پی: mock (آزمایش بدون پول)، sandbox، live
 HESAB_MODE = env('HESAB_MODE', 'mock')
 HESAB_API_KEY = env('HESAB_API_KEY', '')
+HESAB_MERCHANT_ACCOUNT = env('HESAB_MERCHANT_ACCOUNT', '').strip()
 HESAB_BASE = env('HESAB_BASE_URL') or {'sandbox': 'https://api-sandbox.hesab.com', 'live': 'https://api.hesab.com'}.get(HESAB_MODE, '')
 if HESAB_MODE not in ('mock', 'sandbox', 'live'):
     raise RuntimeError('Invalid HESAB_MODE.')
@@ -156,3 +157,9 @@ if not DEBUG:
 LOGGING = {'version': 1, 'disable_existing_loggers': False,
            'handlers': {'console': {'class': 'logging.StreamHandler'}},
            'loggers': {'shop': {'handlers': ['console'], 'level': 'INFO'}}}
+
+# Native customer API: enable on isolated staging first.
+CARTAK_MOBILE_ENABLED = os.environ.get('CARTAK_MOBILE_ENABLED', '0') == '1'
+CARTAK_MOBILE_CHECKOUT_HOSTS = tuple(
+    host.strip().lower() for host in os.environ.get('CARTAK_MOBILE_CHECKOUT_HOSTS', '').split(',') if host.strip()
+)
